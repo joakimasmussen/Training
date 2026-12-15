@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Gym training app</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,7 +17,8 @@
 <style>
 :root{color-scheme:dark;--bg:#0E0F11;--card:#1A1C20;--card2:#26292F;--line:#2A2D33;--ink:#F2F3F5;--mute:#A3A8B0;--acc:#C6F432;--accink:#0E0F11;--warn:#FFB547;--bad:#FF7A6B}
 *{box-sizing:border-box;min-width:0}
-html,body{background:var(--bg);color:var(--ink)}
+html,body{background:var(--bg);color:var(--ink);touch-action:manipulation}
+button,input,a{touch-action:manipulation}
 body{font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
 h1,h2,.big{font-family:'Space Grotesk',Inter,sans-serif;margin:0}
 h1{font-size:30px;line-height:1.05}
