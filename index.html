@@ -182,7 +182,7 @@ function best(key){let b=0;for(const s of doneSessions()){const l=s.log&&s.log[k
 const bodyList=t=>Object.values(S.body).filter(b=>b.type===t).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.t||0)-(b.t||0));
 const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
 function weightTrend(){
- const w=bodyList('weight').concat(bodyList('inbody')).filter(x=>x.weight).sort((a,b)=>a.date<b.date?-1:1);
+ const w=bodyList('inbody').filter(x=>x.weight).sort((a,b)=>a.date<b.date?-1:1);
  if(!w.length)return null;
  const last=w[w.length-1].date;
  const recent=w.filter(x=>daysBetween(x.date,last)<=7);
@@ -198,13 +198,14 @@ function liftTrend(){
  return up>dn?1:dn>up?-1:0;
 }
 function verdict(){
- const w=weightTrend(),wa=waistTrend(),lt=liftTrend();
- if(!w||w.d==null)return {t:'Not enough data yet',d:'Log 3 morning weigh-ins now and again in two weeks. The app compares the two averages.'};
- const d=w.d,wd=wa&&wa.d!=null?wa.d:null;
- if(d<=-0.3)return {t:'In a deficit',d:'Your average is down '+kg(Math.abs(d).toFixed(1))+' kg.'+(lt>=0?' Lifts are holding, so it is mostly fat.':' Lifts are slipping, so maybe eat a bit more.')};
- if(d>=0.3)return {t:'In a surplus',d:'Your average is up '+kg(d.toFixed(1))+' kg.'+(wd!=null&&wd>0?' Waist is up too.':(lt>0?' Lifts are rising, so some of it is muscle.':''))};
- if(wd!=null&&wd<0&&lt>0)return {t:'Recomposition',d:'Steady weight, smaller waist and rising lifts: losing fat while building muscle.'};
- return {t:'About even',d:'Weight is steady (±0,3 kg). Watch the waist and lifts to see which way it is moving.'};
+ const ib=bodyList('inbody').filter(x=>x.weight!=null);const lt=liftTrend();
+ if(ib.length<2)return {t:'Not enough data yet',d:'Do two body scans about 4 weeks apart. The app compares them.'};
+ const a=ib[ib.length-2],b=ib[ib.length-1],d=b.weight-a.weight;
+ const md=a.muscle!=null&&b.muscle!=null?b.muscle-a.muscle:null;
+ if(d<=-0.3)return {t:'In a deficit',d:'Down '+kg(Math.abs(d).toFixed(1))+' kg since the last scan.'+(lt>=0?' Lifts are holding, so it is mostly fat.':' Lifts are slipping, so maybe eat a bit more.')};
+ if(d>=0.3)return {t:'In a surplus',d:'Up '+kg(d.toFixed(1))+' kg since the last scan.'+(md!=null&&md>0?' Muscle is up too.':(lt>0?' Lifts are rising, so some of it is muscle.':''))};
+ if(md!=null&&md>0&&lt>=0)return {t:'Recomposition',d:'Steady weight, more muscle and rising lifts: losing fat while building muscle.'};
+ return {t:'About even',d:'Weight is steady (±0,3 kg) since the last scan.'};
 }
 function reminders(){
  const out=[];const t=today();
@@ -344,13 +345,11 @@ function vHist(){
  return `<div class="card"><span class="lbl">Recent workouts</span>${d.map(s=>`<div class="hist"><span>${esc(fmtD(s.date))} · Workout ${esc(s.workout)}</span><span class="sm mute">${Object.values(s.log||{}).flat().length} sets</span><button class="del ${S.sure==='s'+s.id?'sure':''}" data-dels="${esc(s.id)}">${S.sure==='s'+s.id?'Delete?':'Delete'}</button></div>`).join('')}</div>`;
 }
 function vBody(){
- const v=verdict();const w=weightTrend();const wa=waistTrend();const ib=bodyList('inbody');
- let h=`<div class="col"><span class="sm mute">Weight, waist and body scans</span><h1>Body</h1></div>`;
+ const v=verdict();const ib=bodyList('inbody');const lw=ib.filter(x=>x.weight!=null).slice(-1)[0];const lm=ib.filter(x=>x.muscle!=null).slice(-1)[0];
+ let h=`<div class="col"><span class="sm mute">Body scans every 4 weeks</span><h1>Body</h1></div>`;
  h+=`<div class="card"><span class="lbl">Am I in a deficit?</span><span class="big" style="font-size:24px;font-weight:700">${esc(v.t)}</span><span class="sm mute">${esc(v.d)}</span></div>`;
- h+=`<div class="card"><div class="row"><div class="col"><span class="lbl">Weight (latest week average)</span><span class="big" style="font-size:24px;font-weight:700">${w?kg(w.ra.toFixed(1))+' kg':'–'}</span></div><div class="col" style="text-align:right"><span class="lbl">Waist</span><span class="big" style="font-size:24px;font-weight:700">${wa?kg(wa.now)+' cm':'–'}</span>${wa&&wa.d!=null?`<span class="sm ${wa.d<0?'acc':'mute'}">${wa.d>0?'+':''}${kg(wa.d)} cm</span>`:''}</div></div>${chart('wch')}</div>`;
- h+=`<div class="card"><h2>Morning weigh-in</h2><span class="sm mute">Before breakfast, after the loo. Do 3 mornings in a row every couple of weeks.</span><div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><label class="f">Weight (kg)<input id="bw" inputmode="decimal" placeholder="e.g. 94,2"></label><label class="f">Date<input id="bwd" type="date" value="${today()}"></label></div><button class="btn2" data-a="addw">Save weigh-in</button></div>`;
- h+=`<div class="card"><h2>Waist</h2><span class="sm mute">Tape round the navel, relaxed, morning.</span><label class="f">Waist (cm)<input id="bwa" inputmode="decimal" placeholder="e.g. 96"></label><button class="btn2" data-a="addwa">Save waist</button></div>`;
- h+=`<div class="card"><h2>Body scan</h2><span class="sm mute">Type the three numbers off the scan. Fat % shows as a trend only.</span><div class="grid3"><label class="f">Weight kg<input id="iw" inputmode="decimal"></label><label class="f">Muscle kg<input id="im" inputmode="decimal"></label><label class="f">Fat %<input id="if" inputmode="decimal"></label></div><label class="f">Date<input id="id" type="date" value="${today()}"></label><button class="btn2" data-a="addib">Save scan</button>`;
+ h+=`<div class="card"><div class="row"><div class="col"><span class="lbl">Weight (latest scan)</span><span class="big" style="font-size:24px;font-weight:700">${lw?kg(lw.weight)+' kg':'–'}</span></div><div class="col" style="text-align:right"><span class="lbl">Muscle</span><span class="big" style="font-size:24px;font-weight:700">${lm?kg(lm.muscle)+' kg':'–'}</span></div></div>${chart('wch')}</div>`;
+ h+=`<div class="card"><h2>Body scan</h2><span class="sm mute">Morning, before breakfast, after the loo, not right after training. Type the three numbers off the scan; fat % shows as a trend only.</span><div class="grid3"><label class="f">Weight kg<input id="iw" inputmode="decimal"></label><label class="f">Muscle kg<input id="im" inputmode="decimal"></label><label class="f">Fat %<input id="if" inputmode="decimal"></label></div><label class="f">Date<input id="id" type="date" value="${today()}"></label><button class="btn2" data-a="addib">Save scan</button>`;
  if(ib.length){const a=ib[ib.length-1],b=ib[ib.length-2];const tr=(x,y)=>b&&x!=null&&y!=null?(x>y?'↑':x<y?'↓':'→'):'';h+=`<div class="hist"><span>Latest ${esc(fmtD(a.date))}</span><span class="sm">Muscle ${a.muscle!=null?kg(a.muscle)+' kg '+tr(a.muscle,b&&b.muscle):'–'} · Fat ${tr(a.fat,b&&b.fat)||(a.fat!=null?'trend after 2 scans':'–')}</span></div>`}
  h+=`</div>`;
  const all=Object.values(S.body).sort((a,b)=>a.date<b.date?1:-1).slice(0,15);
@@ -367,7 +366,7 @@ function render(){
 }
 function drawCharts(){
  if(S.tab==='progress'&&S.lift)drawLine($('#liftch'),liftPts(S.lift),'kg');
- if(S.tab==='body'){const w=bodyList('weight').concat(bodyList('inbody')).filter(x=>x.weight).sort((a,b)=>a.date<b.date?-1:1).map(x=>({x:x.date,y:x.weight}));const el=$('#wch');if(el)el.style.display=w.length?'block':'none';drawLine(el,w,'kg')}
+ if(S.tab==='body'){const w=bodyList('inbody').filter(x=>x.weight).sort((a,b)=>a.date<b.date?-1:1).map(x=>({x:x.date,y:x.weight}));const el=$('#wch');if(el)el.style.display=w.length?'block':'none';drawLine(el,w,'kg')}
 }
 new ResizeObserver(()=>drawCharts()).observe(document.body);
 
