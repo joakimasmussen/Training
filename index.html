@@ -211,8 +211,6 @@ function reminders(){
  const ib=bodyList('inbody');const lastIb=ib.length?ib[ib.length-1].date:null;
  if(!lastIb)out.push({h:'Do a first body scan',d:'Morning, before breakfast, after the loo, and not right after training.'});
  else if(daysBetween(lastIb,t)>=28)out.push({h:'Time for a body scan',d:'Last scan was '+daysBetween(lastIb,t)+' days ago. Morning, before breakfast and not after training.'});
- const ws=bodyList('weight');const lastW=ws.length?ws[ws.length-1].date:null;
- if(!lastW||daysBetween(lastW,t)>=14)out.push({h:'Weigh-in week',d:'Weigh yourself 3 mornings in a row and measure your waist once.'});
  if(isDeload())out.push({h:'Easier week',d:'Half the sets this week so your joints catch up.'});
  return out;
 }
@@ -293,10 +291,8 @@ function vTrain(){
  const allDone=logged.length>=x.sets;
  h+=`<div class="row"><div class="col"><span class="sm mute">Workout ${c.workout}${c.deload?' · easier week':''} · exercise ${i+1} of ${p.list.length}</span><h1>${esc(x.name)}</h1><span class="sm mute">${x.sets} × ${x.lo}–${x.hi}${x.per?' '+x.per:''} · stop with 1–2 reps left${x.ss?' · '+x.ss:''}</span></div></div>`;
  if(!c.wu&&i===0&&!logged.length)h+=`<div class="card"><div class="row"><h2>Warm-up</h2><span class="sm mute">5–7 min</span></div><span class="mute">Rower, ski erg, bike or treadmill at an easy-to-moderate pace${p.pre?'. Then: '+esc(p.pre):''}.</span><div class="row"><button class="btn" data-a="wu" style="flex:1">Warm-up done</button><button class="ghost" data-a="wu">Skip</button></div></div>`;
- if(i===0&&!logged.length&&EX[x.b].big){const W=num(w);const r25=v=>Math.round(v/2.5)*2.5;const bar=EX[x.b].eq==='bar'&&!x.key.includes(':');
-  const ramp=W&&W>0?[bar?{w:20,r:10}:null,{w:r25(W*.5),r:5},{w:r25(W*.75),r:3}].filter(z=>z&&z.w>0&&z.w<W&&!(bar&&z.w<20)):[];
-  const uniq=ramp.filter((z,k)=>!ramp.slice(0,k).some(q=>q.w===z.w));
-  h+=`<div class="card"><div class="row"><span class="lbl">Ramp-up sets · not logged</span></div>${uniq.length?`<div class="sets">${uniq.map(z=>`<div class="set"><span>${z.w===20&&bar?'Empty bar':'Ramp-up'}</span><b>${kg(z.w)} × ${z.r}</b></div>`).join('')}</div><span class="sm mute">Short rests, then start your working sets at ${kg(W)} kg.</span>`:`<span class="sm mute">Set today's weight below and the ramp-up sets appear here.</span>`}</div>`}
+ if(!logged.length&&EX[x.b].big){const W=num(w);const first=!p.list.slice(0,i).some(q=>EX[q.b].big);const rs=rampSets(x,W,first);
+  h+=`<div class="card"><div class="row"><span class="lbl">Ramp-up sets · not logged</span><span class="sm mute">${first?'first lift: full ramp':'already warm: short ramp'}</span></div>${rs.length?rs.map((z,k)=>`<div class="ex"><div class="col"><b>${kg(z.w)} kg × ${z.r}</b><span class="sm mute">${esc(z.plates)}</span></div><div class="r col"><span class="sm">${k===rs.length-1?'then rest 2 min':'rest '+z.rest}</span><span class="sm mute">${z.pct}</span></div></div>`).join('')+`<span class="sm mute">Move fast and smooth, never close to tiring. Then start your working sets at ${kg(W)} kg.</span>`:`<span class="sm mute">Set today's weight below and the ramp-up sets appear here.</span>`}</div>`}
  h+=`<div class="sets">${Array.from({length:Math.max(x.sets,logged.length+(allDone?0:0))},(_,k)=>{const L=logged[k];const cur=!allDone&&k===logged.length;return `<div class="set ${L?'dn':''} ${cur?'cur':''}"><span>Set ${k+1}</span><b>${L?kg(L.w)+' × '+L.r:(cur?'now':'–')}</b></div>`}).join('')}</div>`;
  h+=`<div class="card"><div class="col"><span class="lbl">Weight (kg)</span><div class="step"><button data-a="w-" aria-label="Less weight">−</button><input id="w" inputmode="decimal" value="${w===''?'':kg(w)}" placeholder="kg" aria-label="Weight in kg"><button data-a="w+" aria-label="More weight">+</button></div><span class="sm ${s.up&&!logged.length?'acc':'mute'}" style="text-align:center">${s.last?'Last time '+kg(Math.max(...s.last.sets.map(z=>z.w||0)))+' kg × '+esc(last)+' · ':''}${esc(s.note)}</span></div>
  <div style="height:1px;background:var(--line)"></div>
@@ -307,6 +303,13 @@ function vTrain(){
  h+=exList(p,i);
  return h;
 }
+function plates(total){let side=(total-20)/2;if(side<=0)return 'Empty bar';const out=[];for(const p of [20,15,10,5,2.5,1.25])while(side>=p-1e-9){out.push(p);side-=p}return 'Bar + '+out.map(kg).join(' + ')+' per side'}
+function rampSets(x,W,first){
+ if(!W||W<=0)return [];const r25=v=>Math.round(v/2.5)*2.5;const bar=EX[x.b].eq==='bar'&&!x.key.includes(':');
+ const plan=first?(x.b==='dl'?[[.4,5],[.6,3],[.8,1]]:[[0,10],[.4,5],[.6,3],[.8,1]]):[[.5,5],[.75,2]];
+ const out=[];for(const [f,r] of plan){let v=f===0?(bar?20:0):r25(W*f);if(bar)v=Math.max(20,v);if(v<=0||v>=W||out.some(o=>o.w===v))continue;
+  out.push({w:v,r,rest:f>=.6?'60 s':'30 s',pct:f===0?'':Math.round(f*100)+' %',plates:bar?plates(v):(x.key.includes(':')?'machine / dumbbells':'')})}
+ return out}
 function exList(p,i){
  const c=S.cur;
  return `<div class="card"><span class="lbl">Today's exercises</span>${p.list.map((x,k)=>{const n=(c.log[x.key]||[]).length;return `<button class="ex" data-go="${k}" style="width:100%;text-align:left;${k===i?'color:var(--acc)':''}"><span><b>${esc(x.name)}</b></span><span class="sm ${n>=x.sets?'acc':'mute'}">${n}/${x.sets}</span></button>`}).join('')}<button class="ex" data-go="${p.list.length}" style="width:100%;text-align:left;${i>=p.list.length?'color:var(--acc)':''}"><b>${p.fin?'Finisher and save':'Finish and save'}</b><span></span></button><button class="del" data-a="abandon" style="align-self:flex-start">${S.sure==='abandon'?'Tap again to throw this workout away':'Throw this workout away'}</button></div>`;
