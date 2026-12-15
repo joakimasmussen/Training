@@ -245,11 +245,14 @@ function nav(){
  $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${S.tab===k?'on':''}" data-tab="${k}" aria-label="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${n}</button>`).join('');
 }
 function weekStrip(){
- const d=new Date();const mon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7));
- const days=[0,2,4].map(o=>{const x=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+o);return ld(x)});
- const wk=doneSessions().filter(s=>s.date>=days[0]&&daysBetween(days[0],s.date)<7);
- const names=['Mon','Wed','Fri'];
- return `<div class="card"><div class="row"><span class="lbl">This week</span><span class="sm ${wk.length>=3?'acc':'mute'}">${wk.length} of 3 done</span></div><div class="grid3">${days.map((dd,i)=>{const s=wk[i];const isT=dd===today();return `<div class="day ${isT&&!s?'on':''}"><span class="sm ${isT&&!s?'':'mute'}">${names[i]}</span><b class="${s?'acc':''}">${s?esc(s.workout)+' · done':(isT?'today':'–')}</b></div>`}).join('')}</div></div>`;
+ const d=new Date();const mon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7));const m0=ld(mon);
+ const OFF=[2,4,6],names=['Wed','Fri','Sun'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+ const days=OFF.map(o=>ld(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+o)));
+ const wk=doneSessions().filter(s=>s.date>=m0&&daysBetween(m0,s.date)<7);
+ const slots=[null,null,null],extra=[];
+ wk.forEach(s=>{const i=days.indexOf(s.date);if(i>=0&&!slots[i])slots[i]=s;else extra.push(s)});
+ extra.forEach(s=>{const i=slots.findIndex(x=>!x);if(i>=0)slots[i]=s});
+ return `<div class="card"><div class="row"><span class="lbl">This week</span><span class="sm ${wk.length>=3?'acc':'mute'}">${Math.min(wk.length,3)} of 3 done</span></div><div class="grid3">${days.map((dd,i)=>{const s=slots[i];const isT=dd===today();const lab=s&&s.date!==dd?WD[pd(s.date).getDay()]:names[i];return `<div class="day ${isT&&!s?'on':''}"><span class="sm ${isT&&!s?'':'mute'}">${lab}</span><b class="${s?'acc':''}">${s?esc(s.workout)+' · done':(isT?'today':'–')}</b></div>`}).join('')}</div></div>`;
 }
 function vToday(){
  const g=S.cfg.goal||'muscle';const w=S.cur?S.cur.workout:nextWorkout();const dl=S.cur?S.cur.deload:isDeload();
@@ -262,7 +265,7 @@ function vToday(){
  h+=rem.map(r=>`<div class="banner"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFB547" stroke-width="2" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><div><b>${esc(r.h)}</b><span class="mute">${esc(r.d)}</span></div></div>`).join('');
  h+=weekStrip();
  h+=`<div class="card"><div class="row"><h2>Workout ${w} · about 45 min</h2>${dl?'<span class="sm warn">easier week</span>':''}</div>`;
- if(p.pre)h+=`<div class="ex"><div class="col"><b>Warm-up jumps</b><span class="sm mute">${esc(p.pre)}</span></div></div>`;
+ h+=`<div class="ex"><div class="col"><b>Warm-up</b><span class="sm mute">5–7 min rower, ski erg, bike or treadmill, then ramp-up sets${p.pre?' · '+esc(p.pre):''}</span></div></div>`;
  h+=p.list.map(x=>{const s=suggest(x);const done=S.cur&&S.cur.log[x.key]?S.cur.log[x.key].length:0;return `<div class="ex"><div class="col"><b>${esc(x.name)}</b><span class="sm mute">${x.sets} × ${x.lo}–${x.hi}${x.per?' '+x.per:''}${x.ss?' · '+x.ss:''}</span></div><div class="r col"><b>${s.w==null?'set weight':kg(s.w)+' kg'}</b><span class="sm ${s.up?'acc':'mute'}">${done?done+'/'+x.sets+' done':(s.up?'+'+kg(s.w-Math.max(...s.last.sets.map(z=>z.w||0)))+' kg today':(s.last?'same as last':'new'))}</span></div></div>`}).join('');
  if(p.fin)h+=`<div class="ex"><div class="col"><b>Finisher</b><span class="sm mute">${esc(p.fin)}</span></div></div>`;
  h+=`<button class="btn" data-a="start">${S.cur?'Continue workout':'Start workout '+w}</button></div>`;
@@ -289,7 +292,11 @@ function vTrain(){
  const last=s.last?s.last.sets.map(z=>z.r).join(', '):'';
  const allDone=logged.length>=x.sets;
  h+=`<div class="row"><div class="col"><span class="sm mute">Workout ${c.workout}${c.deload?' · easier week':''} · exercise ${i+1} of ${p.list.length}</span><h1>${esc(x.name)}</h1><span class="sm mute">${x.sets} × ${x.lo}–${x.hi}${x.per?' '+x.per:''} · stop with 1–2 reps left${x.ss?' · '+x.ss:''}</span></div></div>`;
- if(i===0&&p.pre&&!logged.length)h+=`<div class="banner"><div><b>Warm-up jumps first</b><span class="mute">${esc(p.pre)}</span></div></div>`;
+ if(!c.wu&&i===0&&!logged.length)h+=`<div class="card"><div class="row"><h2>Warm-up</h2><span class="sm mute">5–7 min</span></div><span class="mute">Rower, ski erg, bike or treadmill at an easy-to-moderate pace${p.pre?'. Then: '+esc(p.pre):''}.</span><div class="row"><button class="btn" data-a="wu" style="flex:1">Warm-up done</button><button class="ghost" data-a="wu">Skip</button></div></div>`;
+ if(i===0&&!logged.length&&EX[x.b].big){const W=num(w);const r25=v=>Math.round(v/2.5)*2.5;const bar=EX[x.b].eq==='bar'&&!x.key.includes(':');
+  const ramp=W&&W>0?[bar?{w:20,r:10}:null,{w:r25(W*.5),r:5},{w:r25(W*.75),r:3}].filter(z=>z&&z.w>0&&z.w<W&&!(bar&&z.w<20)):[];
+  const uniq=ramp.filter((z,k)=>!ramp.slice(0,k).some(q=>q.w===z.w));
+  h+=`<div class="card"><div class="row"><span class="lbl">Ramp-up sets · not logged</span></div>${uniq.length?`<div class="sets">${uniq.map(z=>`<div class="set"><span>${z.w===20&&bar?'Empty bar':'Ramp-up'}</span><b>${kg(z.w)} × ${z.r}</b></div>`).join('')}</div><span class="sm mute">Short rests, then start your working sets at ${kg(W)} kg.</span>`:`<span class="sm mute">Set today's weight below and the ramp-up sets appear here.</span>`}</div>`}
  h+=`<div class="sets">${Array.from({length:Math.max(x.sets,logged.length+(allDone?0:0))},(_,k)=>{const L=logged[k];const cur=!allDone&&k===logged.length;return `<div class="set ${L?'dn':''} ${cur?'cur':''}"><span>Set ${k+1}</span><b>${L?kg(L.w)+' × '+L.r:(cur?'now':'–')}</b></div>`}).join('')}</div>`;
  h+=`<div class="card"><div class="col"><span class="lbl">Weight (kg)</span><div class="step"><button data-a="w-" aria-label="Less weight">−</button><input id="w" inputmode="decimal" value="${w===''?'':kg(w)}" placeholder="kg" aria-label="Weight in kg"><button data-a="w+" aria-label="More weight">+</button></div><span class="sm ${s.up&&!logged.length?'acc':'mute'}" style="text-align:center">${s.last?'Last time '+kg(Math.max(...s.last.sets.map(z=>z.w||0)))+' kg × '+esc(last)+' · ':''}${esc(s.note)}</span></div>
  <div style="height:1px;background:var(--line)"></div>
@@ -403,6 +410,7 @@ document.addEventListener('click',async e=>{
  case 'next':readDraft();cur.idx=(cur.idx||0)+1;await saveCur();render();scrollTo(0,0);break;
  case 'swap':{const alts=[null].concat(Object.keys(EX[x.b].alt));const curv=(S.cfg.vars||{})[x.b]||null;const nv=alts[(alts.indexOf(curv)+1)%alts.length];const vars=Object.assign({},S.cfg.vars||{});if(nv)vars[x.b]=nv;else delete vars[x.b];await put('config','main',Object.assign({},S.cfg,{vars}));render();toast('Now: '+exName(exKey(x.b)));break}
  case 'fin':cur.fin=!cur.fin;await saveCur();render();break;
+ case 'wu':readDraft();cur.wu=true;await saveCur();render();break;
  case 'finish':cur.done=true;cur.finishedAt=Date.now();await put('sessions',cur.id,cur);S.cur=null;S.draft={};rest=null;drawTimer();S.tab='today';render();scrollTo(0,0);toast('Workout saved');break;
  case 'abandon':if(S.sure==='abandon'){await drop('sessions',cur.id);S.cur=null;S.sure=null;rest=null;drawTimer();S.tab='today';render()}else{S.sure='abandon';render()}break;
  case 'plus30':if(rest){rest.end=Math.max(rest.end,Date.now())+30000;rest.total+=30;rest.beeped=false;drawTimer()}break;
