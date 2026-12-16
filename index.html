@@ -338,6 +338,7 @@ function weekStrip(){
   return `<div class="day ${isT?'on':''}"><span class="sm ${isT?'':'mute'}">${lab(s?s.date:dd)}</span>${s?`<b class="acc">Workout ${esc(s.workout)}</b><span class="sm">${m!=null?fmtMin(m):'done'}</span>`:`<b>${run?'Workout '+esc(S.cur.workout):(isT?'today':'–')}</b><span class="sm">${run?'in progress':'&nbsp;'}</span>`}</div>`}).join('')}</div></div>`;
 }
 const EQI={bar:'<path d="M2 12h20M5 7v10M8 8.5v7M16 8.5v7M19 7v10"/>',db:'<path d="M8 12h8"/><rect x="3" y="8" width="5" height="8" rx="1.5"/><rect x="16" y="8" width="5" height="8" rx="1.5"/>',cable:'<circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v10M8 19.5h8M10 17h4"/>',machine:'<path d="M5 21V3M19 21V3M5 7h14M9 13l6-3v8"/>',body:'<circle cx="12" cy="4" r="2"/><path d="M12 6v7M7 9h10M9 21l3-8 3 8"/>',warm:'<path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-8z"/>',fin:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'};
+const unitOf=x=>{const q=eqOf(x.key);return q==='db'?'kg per dumbbell (per arm)':q==='cable'?'kg per arm / side':q==='bar'?'kg total, bar included':q==='body'?'kg added':'kg'};
 const eqOf=k=>({'squat:hack':'machine','pull:pu':'body','row:cs':'machine'})[k]||EX[k.split(':')[0]].eq;
 const icon=(k,cls)=>`<span class="ic ${cls||''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EQI[k]||EQI.bar}</svg></span>`;
 const delta=s=>s.last?Math.max(...s.last.sets.map(z=>z.w||0)):0;
@@ -404,7 +405,7 @@ function vTrain(){
  if(open==='list')h+=exList(p,i);
  h+=`<div class="col" style="margin-top:10px"><h1 class="exname">${esc(S0.b?shortName(S0.a.name)+' + '+shortName(S0.b.name).toLowerCase():x.name)}</h1><span style="font-size:16px" class="mute">${S0.b?`Superset · now <b class="acc">${esc(x.name.toLowerCase())}</b> · set ${Math.min(logged.length+1,x.sets)} of ${x.sets}`:`Set ${Math.min(logged.length+1,x.sets)} of ${x.sets} · aim ${x.lo}–${x.hi} reps${x.per?' '+x.per:''}`}</span></div>`;
  const isBar=EX[x.b].eq==='bar'&&!x.key.includes(':');const Wn=num(w);
- h+=`<div class="bigstep"><button data-a="w-" aria-label="Less weight">−</button><div class="v"><input id="w" inputmode="decimal" value="${w===''?'':kg(w)}" placeholder="–" aria-label="Weight in kg"><span class="u">kg</span></div><button data-a="w+" aria-label="More weight">+</button></div>`;
+ h+=`<div class="bigstep"><button data-a="w-" aria-label="Less weight">−</button><div class="v"><input id="w" inputmode="decimal" value="${w===''?'':kg(w)}" placeholder="–" aria-label="Weight in kg"><span class="u">${unitOf(x)}</span></div><button data-a="w+" aria-label="More weight">+</button></div>`;
  if(isBar&&Wn)h+=`<span class="sm mute" style="text-align:center;margin-top:-6px">${esc(plates(Wn))}</span>`;
  h+=`<div class="bigstep"><button data-a="r-" aria-label="Fewer reps">−</button><div class="v"><input id="r" inputmode="numeric" value="${esc(r)}" aria-label="Reps"><span class="u">reps</span></div><button data-a="r+" aria-label="More reps">+</button></div>`;
  h+=`<div class="seg" role="group" aria-label="How hard was it">${[['3+','3+ left'],['1-2','1–2 left'],['0','Failure']].map(([k,n])=>`<button class="${S.effort===k?'on':''}" data-eff="${k}">${n}</button>`).join('')}</div>`;
