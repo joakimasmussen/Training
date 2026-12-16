@@ -250,13 +250,16 @@ function nav(){
 }
 function weekStrip(){
  const d=new Date();const mon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7));const m0=ld(mon);
- const OFF=[2,4,6],names=['Wed','Fri','Sun'],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+ const OFF=[2,4,6],WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
  const days=OFF.map(o=>ld(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+o)));
  const wk=doneSessions().filter(s=>s.date>=m0&&daysBetween(m0,s.date)<7);
  const slots=[null,null,null],extra=[];
  wk.forEach(s=>{const i=days.indexOf(s.date);if(i>=0&&!slots[i])slots[i]=s;else extra.push(s)});
- extra.forEach(s=>{const i=slots.findIndex(x=>!x);if(i>=0)slots[i]=s});
- return `<div class="card"><div class="row"><span class="lbl">This week</span><span class="sm ${wk.length>=3?'acc':'mute'}">${Math.min(wk.length,3)} of 3 done</span></div><div class="grid3">${days.map((dd,i)=>{const s=slots[i];const isT=dd===today();const lab=s&&s.date!==dd?WD[pd(s.date).getDay()]:names[i];return `<div class="day ${isT&&!s?'on':''}"><span class="sm ${isT&&!s?'':'mute'}">${lab}</span><b class="${s?'acc':''}">${s?esc(s.workout)+' · done':(isT?'today':'–')}</b></div>`}).join('')}</div></div>`;
+ const ri=S.cur?days.indexOf(S.cur.date):-1;
+ extra.forEach(s=>{const i=slots.findIndex((x,k)=>!x&&k!==ri);if(i>=0)slots[i]=s});
+ const lab=ds=>{const x=pd(ds);return WD[x.getDay()]+' '+x.getDate()+' '+MO[x.getMonth()]};
+ return `<div class="card"><div class="row"><span class="lbl">This week</span><span class="sm ${wk.length>=3?'acc':'mute'}">${Math.min(wk.length,3)} of 3 done</span></div><div class="grid3">${days.map((dd,i)=>({dd,s:slots[i]})).sort((a,b)=>((a.s?a.s.date:a.dd)<(b.s?b.s.date:b.dd)?-1:1)).map(({dd,s})=>{const isT=dd===today()&&!s;const run=isT&&S.cur&&S.cur.date===dd;const m=durMin(s);
+  return `<div class="day ${isT?'on':''}"><span class="sm ${isT?'':'mute'}">${lab(s?s.date:dd)}</span>${s?`<b class="acc">Workout ${esc(s.workout)}</b><span class="sm">${m!=null?fmtMin(m):'done'}</span>`:`<b>${run?'Workout '+esc(S.cur.workout):(isT?'today':'–')}</b><span class="sm">${run?'in progress':'&nbsp;'}</span>`}</div>`}).join('')}</div></div>`;
 }
 function vToday(){
  const g=S.cfg.goal||'muscle';const w=S.cur?S.cur.workout:nextWorkout();const dl=S.cur?S.cur.deload:isDeload();
