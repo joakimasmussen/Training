@@ -425,6 +425,13 @@ document.addEventListener('click',async e=>{
 });
 function fixIds(){for(const [k,v] of Object.entries(S.body))v.id=k}
 
+// ---------- keep the screen on while the app is open ----------
+let wl=null;
+async function keepAwake(){try{if(document.visibilityState==='visible'&&'wakeLock' in navigator&&(!wl||wl.released)){wl=await navigator.wakeLock.request('screen')}}catch(e){}}
+document.addEventListener('visibilitychange',keepAwake);
+document.addEventListener('click',keepAwake,true);
+keepAwake();
+
 // ---------- boot ----------
 fixIds();render();
 (async()=>{
