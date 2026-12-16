@@ -279,36 +279,49 @@ function vToday(){
  h+=`<div class="card"><div class="row"><div class="col"><span class="big" style="font-size:26px;font-weight:700">${last28}<span class="mute" style="font-size:16px"> / 12</span></span><span class="sm mute">sessions in the last 4 weeks</span></div><div class="col" style="text-align:right"><span class="big" style="font-size:26px;font-weight:700">${d.length}</span><span class="sm mute">total</span></div></div>${(()=>{const m=d.filter(s=>daysBetween(s.date,today())<28).map(durMin).filter(x=>x!=null&&x>0&&x<240);return m.length?`<div class="row" style="border-top:1px solid var(--line);padding-top:10px"><span class="sm mute">Average workout, last 4 weeks</span><b>${fmtMin(Math.round(avg(m)))}</b></div>`:''})()}</div>`;
  return h;
 }
+function steps(p){const out=[];for(let k=0;k<p.list.length;k++){const a=p.list[k],b=p.list[k+1];if(a.ss&&b&&b.ss){out.push({a,b});k++}else out.push({a})}return out}
+const shortName=n=>({'Lateral raise':'Raise','Biceps curl':'Curl','Triceps pushdown':'Pushdown','Face pull':'Face pull'})[n]||n;
+const stepName=st=>st.b?st.a.name+' + '+st.b.name:st.a.name;
+function stepNow(c,st){
+ if(!st)return null;
+ const na=(c.log[st.a.key]||[]).length;
+ if(!st.b)return {x:st.a,done:na>=st.a.sets,any:na};
+ const nb=(c.log[st.b.key]||[]).length,done=na>=st.a.sets&&nb>=st.b.sets;
+ let x=na<=nb?(na<st.a.sets?st.a:st.b):(nb<st.b.sets?st.b:st.a);if(done)x=st.b;
+ return {x,done,any:na+nb};
+}
 function vTrain(){
  if(!S.cur)return `<h1>Workout</h1><div class="card"><p class="empty" style="margin:0">No workout running. Next up is workout ${nextWorkout()}.</p><button class="btn" data-a="start">Start workout ${nextWorkout()}</button></div>`;
  const c=S.cur;const p=plan(c.workout,c.goal,c.deload);
- const i=Math.min(c.idx||0,p.list.length);
+ const st=steps(p);const i=Math.min(c.idx||0,st.length);
  let h='';
- if(i>=p.list.length){
+ if(i>=st.length){
   h+=`<div class="col"><span class="sm mute">Workout ${c.workout} · all lifts done</span><h1>${p.fin?'Finisher':'Nice work'}</h1></div>`;
   if(p.fin)h+=`<div class="card"><b>${esc(p.fin)}</b><button class="${c.fin?'btn2':'btn'}" data-a="fin">${c.fin?'Done ✓':'Mark finisher done'}</button></div>`;
   const vol=Object.values(c.log).flat().reduce((a,s)=>a+(s.w||0)*(s.r||0),0);
   h+=`<div class="card"><div class="row"><span class="mute">Workout time</span><b id="wt">${clock(Date.now()-c.startedAt)}</b></div><div class="row"><span class="mute">Sets logged</span><b>${Object.values(c.log).flat().length}</b></div><div class="row"><span class="mute">Total lifted</span><b>${Math.round(vol).toLocaleString('da-DK')} kg</b></div><button class="btn" data-a="finish">Finish and save</button></div>`;
   h+=exList(p,i);return h;
  }
- const x=p.list[i];const logged=c.log[x.key]||[];const s=suggest(x);
+ const S0=st[i];const now=stepNow(c,S0);const x=now.x;const logged=c.log[x.key]||[];const s=suggest(x);
  const prev=logged[logged.length-1];
  const dr=S.draft[x.key]||{};
  const w=dr.w!=null?dr.w:(prev?prev.w:(s.w!=null?s.w:''));
  const r=dr.r!=null?dr.r:(prev?prev.r:s.r);
  const last=s.last?s.last.sets.map(z=>z.r).join(', '):'';
- const allDone=logged.length>=x.sets;
- h+=`<div class="row"><div class="col"><span class="sm mute">Workout ${c.workout}${c.deload?' · easier week':''} · exercise ${i+1} of ${p.list.length}</span><h1>${esc(x.name)}</h1><span class="sm mute">${x.sets} × ${x.lo}–${x.hi}${x.per?' '+x.per:''} · stop with 1–2 reps left${x.ss?' · '+x.ss:''}</span></div><div class="col" style="text-align:right;flex:none;align-self:flex-start"><span class="lbl">Time</span><span class="big" id="wt" style="font-size:22px;font-weight:700">${clock(Date.now()-c.startedAt)}</span></div></div>`;
- if(!c.wu&&i===0&&!logged.length)h+=`<div class="card"><div class="row"><h2>Warm-up</h2><span class="sm mute">5–7 min</span></div><span class="mute">Rower, ski erg, bike or treadmill at an easy-to-moderate pace${p.pre?'. Then: '+esc(p.pre):''}.</span><div class="row"><button class="btn" data-a="wu" style="flex:1">Warm-up done</button><button class="ghost" data-a="wu">Skip</button></div></div>`;
- if(!logged.length&&EX[x.b].big){const W=num(w);const first=!p.list.slice(0,i).some(q=>EX[q.b].big);const rs=rampSets(x,W,first);
+ const allDone=now.done;
+ h+=`<div class="row"><div class="col"><span class="sm mute">Workout ${c.workout}${c.deload?' · easier week':''} · exercise ${i+1} of ${st.length}</span><h1>${esc(stepName(S0))}</h1><span class="sm mute">${S0.b?`Superset · ${S0.a.sets} rounds · ${x.lo}–${x.hi} reps · one of each, then rest 60 s`:`${x.sets} × ${x.lo}–${x.hi}${x.per?' '+x.per:''} · stop with 1–2 reps left`}</span></div><div class="col" style="text-align:right;flex:none;align-self:flex-start"><span class="lbl">Time</span><span class="big" id="wt" style="font-size:22px;font-weight:700">${clock(Date.now()-c.startedAt)}</span></div></div>`;
+ if(!c.wu&&i===0&&!now.any)h+=`<div class="card"><div class="row"><h2>Warm-up</h2><span class="sm mute">5–7 min</span></div><span class="mute">Rower, ski erg, bike or treadmill at an easy-to-moderate pace${p.pre?'. Then: '+esc(p.pre):''}.</span><div class="row"><button class="btn" data-a="wu" style="flex:1">Warm-up done</button><button class="ghost" data-a="wu">Skip</button></div></div>`;
+ if(!logged.length&&EX[x.b].big){const W=num(w);const first=p.list.find(q=>EX[q.b].big)?.key===x.key;const rs=rampSets(x,W,first);
   h+=`<div class="card"><div class="row"><span class="lbl">Ramp-up sets · not logged</span><span class="sm mute">${first?'first lift: full ramp':'already warm: short ramp'}</span></div>${rs.length?rs.map((z,k)=>`<div class="ex"><div class="col"><b>${kg(z.w)} kg × ${z.r}</b><span class="sm mute">${esc(z.plates)}</span></div><div class="r col"><span class="sm">${k===rs.length-1?'then rest 2 min':'rest '+z.rest}</span><span class="sm mute">${z.pct}</span></div></div>`).join('')+`<span class="sm mute">Move fast and smooth, never close to tiring. Then start your working sets at ${kg(W)} kg.</span>`:`<span class="sm mute">Set today's weight below and the ramp-up sets appear here.</span>`}</div>`}
- h+=`<div class="sets">${Array.from({length:Math.max(x.sets,logged.length+(allDone?0:0))},(_,k)=>{const L=logged[k];const cur=!allDone&&k===logged.length;return `<div class="set ${L?'dn':''} ${cur?'cur':''}"><span>Set ${k+1}</span><b>${L?kg(L.w)+' × '+L.r:(cur?'now':'–')}</b></div>`}).join('')}</div>`;
- h+=`<div class="card"><div class="col"><span class="lbl">Weight (kg)</span><div class="step"><button data-a="w-" aria-label="Less weight">−</button><input id="w" inputmode="decimal" value="${w===''?'':kg(w)}" placeholder="kg" aria-label="Weight in kg"><button data-a="w+" aria-label="More weight">+</button></div><span class="sm ${s.up&&!logged.length?'acc':'mute'}" style="text-align:center">${s.last?'Last time '+kg(Math.max(...s.last.sets.map(z=>z.w||0)))+' kg × '+esc(last)+' · ':''}${esc(s.note)}</span></div>
+ if(S0.b){const seq=[];for(let k=0;k<Math.max(S0.a.sets,S0.b.sets);k++){if(k<S0.a.sets)seq.push([S0.a,k]);if(k<S0.b.sets)seq.push([S0.b,k])}
+  h+=`<div class="sets" style="display:grid;grid-template-columns:repeat(${seq.length},minmax(0,1fr))">${seq.map(([e,k])=>{const L=(c.log[e.key]||[])[k];const cur=!allDone&&e.key===x.key&&k===logged.length;return `<div class="set ${L?'dn':''} ${cur?'cur':''}"><span>${esc(shortName(e.name))} ${k+1}</span><b>${L?kg(L.w)+'×'+L.r:(cur?'now':'–')}</b></div>`}).join('')}</div>`}
+ else h+=`<div class="sets">${Array.from({length:Math.max(x.sets,logged.length+(allDone?0:0))},(_,k)=>{const L=logged[k];const cur=!allDone&&k===logged.length;return `<div class="set ${L?'dn':''} ${cur?'cur':''}"><span>Set ${k+1}</span><b>${L?kg(L.w)+' × '+L.r:(cur?'now':'–')}</b></div>`}).join('')}</div>`;
+ h+=`<div class="card">${S0.b?`<div class="row"><span class="lbl">Now</span><b class="acc" style="font-size:18px">${esc(x.name)} · set ${Math.min(logged.length+1,x.sets)} of ${x.sets}</b></div>`:''}<div class="col"><span class="lbl">Weight (kg)</span><div class="step"><button data-a="w-" aria-label="Less weight">−</button><input id="w" inputmode="decimal" value="${w===''?'':kg(w)}" placeholder="kg" aria-label="Weight in kg"><button data-a="w+" aria-label="More weight">+</button></div><span class="sm ${s.up&&!logged.length?'acc':'mute'}" style="text-align:center">${s.last?'Last time '+kg(Math.max(...s.last.sets.map(z=>z.w||0)))+' kg × '+esc(last)+' · ':''}${esc(s.note)}</span></div>
  <div style="height:1px;background:var(--line)"></div>
  <div class="col"><span class="lbl">Reps</span><div class="step"><button data-a="r-" aria-label="Fewer reps">−</button><input id="r" inputmode="numeric" value="${esc(r)}" aria-label="Reps"><button data-a="r+" aria-label="More reps">+</button></div></div>
  <div class="col" style="gap:8px"><span class="lbl">How hard was it?</span><div class="grid3">${[['3+','3+ left'],['1-2','1–2 left'],['0','Failure']].map(([k,n])=>`<button class="chip ${S.effort===k?'on':''}" data-eff="${k}">${n}</button>`).join('')}</div></div>
- <button class="btn" data-a="tick">${allDone?'Log an extra set':'Tick set '+(logged.length+1)}</button>
- <div class="row">${logged.length?'<button class="ghost" data-a="undo">Undo last set</button>':'<span></span>'}${x.alt?`<button class="ghost" data-a="swap">Swap exercise</button>`:''}<button class="ghost" data-a="next">${allDone?'Next exercise':'Skip'}</button></div></div>`;
+ <button class="btn" data-a="tick">${allDone?'Log an extra set':(S0.b?'Tick '+esc(shortName(x.name).toLowerCase())+' set '+(logged.length+1):'Tick set '+(logged.length+1))}</button>
+ <div class="row">${now.any?'<button class="ghost" data-a="undo">Undo last set</button>':'<span></span>'}${x.alt&&!S0.b?`<button class="ghost" data-a="swap">Swap exercise</button>`:''}<button class="ghost" data-a="next">${allDone?'Next exercise':'Skip'}</button></div></div>`;
  h+=exList(p,i);
  return h;
 }
@@ -321,7 +334,7 @@ function rampSets(x,W,first){
  return out}
 function exList(p,i){
  const c=S.cur;
- return `<div class="card"><span class="lbl">Today's exercises</span>${p.list.map((x,k)=>{const n=(c.log[x.key]||[]).length;return `<button class="ex" data-go="${k}" style="width:100%;text-align:left;${k===i?'color:var(--acc)':''}"><span><b>${esc(x.name)}</b></span><span class="sm ${n>=x.sets?'acc':'mute'}">${n}/${x.sets}</span></button>`}).join('')}<button class="ex" data-go="${p.list.length}" style="width:100%;text-align:left;${i>=p.list.length?'color:var(--acc)':''}"><b>${p.fin?'Finisher and save':'Finish and save'}</b><span></span></button><button class="del" data-a="abandon" style="align-self:flex-start">${S.sure==='abandon'?'Tap again to throw this workout away':'Throw this workout away'}</button></div>`;
+ return `<div class="card"><span class="lbl">Today's exercises</span>${steps(p).map((s,k)=>{const es=s.b?[s.a,s.b]:[s.a];const n=es.reduce((t,e)=>t+(c.log[e.key]||[]).length,0),tot=es.reduce((t,e)=>t+e.sets,0);return `<button class="ex" data-go="${k}" style="width:100%;text-align:left;${k===i?'color:var(--acc)':''}"><span><b>${esc(stepName(s))}</b></span><span class="sm ${n>=tot?'acc':'mute'}">${n}/${tot}</span></button>`}).join('')}<button class="ex" data-go="${steps(p).length}" style="width:100%;text-align:left;${i>=steps(p).length?'color:var(--acc)':''}"><b>${p.fin?'Finisher and save':'Finish and save'}</b><span></span></button><button class="del" data-a="abandon" style="align-self:flex-start">${S.sure==='abandon'?'Tap again to throw this workout away':'Throw this workout away'}</button></div>`;
 }
 function chart(id){return `<svg class="ch" id="${id}" role="img"></svg>`}
 function drawLine(svg,pts,unit){
@@ -380,7 +393,7 @@ new ResizeObserver(()=>drawCharts()).observe(document.body);
 
 // ---------- actions ----------
 function readDraft(){
- if(!S.cur)return;const p=plan(S.cur.workout,S.cur.goal,S.cur.deload);const x=p.list[S.cur.idx||0];if(!x)return;
+ if(!S.cur)return;const p=plan(S.cur.workout,S.cur.goal,S.cur.deload);const stp=steps(p)[S.cur.idx||0];if(!stp)return;const x=stepNow(S.cur,stp).x;
  const w=$('#w'),r=$('#r');if(!w||!r)return;S.draft[x.key]={w:num(w.value),r:num(r.value)};
 }
 async function saveCur(){S.cur.t=Date.now();await put('sessions',S.cur.id,S.cur)}
@@ -396,7 +409,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.dels){const id=b.dataset.dels;if(S.sure==='s'+id){await drop('sessions',id);S.sure=null}else S.sure='s'+id;render();return}
  if(b.dataset.delb){const id=b.dataset.delb;if(S.sure==='b'+id){await drop('body',id);S.sure=null}else S.sure='b'+id;render();return}
  const a=b.dataset.a;if(!a)return;
- const cur=S.cur;const p=cur?plan(cur.workout,cur.goal,cur.deload):null;const x=p&&p.list[cur.idx||0];
+ const cur=S.cur;const p=cur?plan(cur.workout,cur.goal,cur.deload):null;const stp=p?steps(p)[cur.idx||0]:null;const x=stp?stepNow(cur,stp).x:null;
  switch(a){
  case 'goal':S.goalOpen=!S.goalOpen;render();break;
  case 'start':
@@ -409,14 +422,17 @@ document.addEventListener('click',async e=>{
   if(w==null||r==null||r<1){toast('Enter weight and reps first');break}
   const before=best(x.key);
   cur.log[x.key]=(cur.log[x.key]||[]).concat([{w,r,rir:S.effort,t:Date.now()}]);
-  const n=cur.log[x.key].length;let sec=x.rest;
-  if(n>=x.sets){sec=Math.max(150,x.rest);cur.idx=(cur.idx||0)+1;S.draft={};}
+  const n=cur.log[x.key].length,nw=stepNow(cur,stp);let sec=x.rest,adv=false;
+  if(stp.b){if(nw.done){sec=150;adv=true}else if(x.key===stp.a.key&&(cur.log[stp.b.key]||[]).length<stp.b.sets)sec=0;else sec=60}
+  else if(nw.done){sec=Math.max(150,x.rest);adv=true}
+  if(adv){cur.idx=(cur.idx||0)+1;S.draft={};}
   S.effort='1-2';
   await saveCur();
   if(before>0&&w>before)toast('New best on '+x.name+': '+kg(w)+' kg');
-  else if(n>=x.sets&&p.list[cur.idx])toast('Next: '+p.list[cur.idx].name);
-  startRest(sec);render();if(n>=x.sets)scrollTo(0,0);break}
- case 'undo':{const l=cur.log[x.key]||[];const L=l.pop();if(L)S.draft[x.key]={w:L.w,r:L.r};await saveCur();render();break}
+  else if(adv&&steps(p)[cur.idx])toast('Next: '+stepName(steps(p)[cur.idx]));
+  else if(stp.b&&!adv)toast(sec?'Rest, then '+stepNow(cur,stp).x.name.toLowerCase():'Now: '+stepNow(cur,stp).x.name.toLowerCase());
+  if(sec>0)startRest(sec);else{rest=null;drawTimer()}render();if(adv)scrollTo(0,0);break}
+ case 'undo':{const ks=stp.b?[stp.a.key,stp.b.key]:[stp.a.key];let bk=null,bt=-1;ks.forEach(k=>{const l=cur.log[k]||[];const L=l[l.length-1];if(L&&(L.t||0)>=bt){bt=L.t||0;bk=k}});if(bk){const L=cur.log[bk].pop();S.draft[bk]={w:L.w,r:L.r}}await saveCur();render();break}
  case 'next':readDraft();cur.idx=(cur.idx||0)+1;await saveCur();render();scrollTo(0,0);break;
  case 'swap':{const alts=[null].concat(Object.keys(EX[x.b].alt));const curv=(S.cfg.vars||{})[x.b]||null;const nv=alts[(alts.indexOf(curv)+1)%alts.length];const vars=Object.assign({},S.cfg.vars||{});if(nv)vars[x.b]=nv;else delete vars[x.b];await put('config','main',Object.assign({},S.cfg,{vars}));render();toast('Now: '+exName(exKey(x.b)));break}
  case 'fin':cur.fin=!cur.fin;await saveCur();render();break;
