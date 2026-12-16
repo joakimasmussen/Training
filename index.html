@@ -150,7 +150,7 @@ const daysBetween=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
 const fmtD=s=>pd(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 const kg=w=>(Math.round(w*100)/100).toString().replace('.',',');
 const clock=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return h?h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):m+':'+String(s).padStart(2,'0')};
-const durMin=s=>s&&s.startedAt&&s.finishedAt?Math.round((s.finishedAt-s.startedAt)/60000):null;
+const durMin=s=>{if(!s||!s.startedAt||!s.finishedAt)return null;const m=Math.round((s.finishedAt-s.startedAt)/60000);if(m<=240)return m;const ts=Object.values(s.log||{}).flat().map(z=>z.t||0).filter(t=>t>s.startedAt);if(!ts.length)return null;const m2=Math.round((Math.max(...ts)-s.startedAt)/60000)+5;return m2<=240?m2:null};
 const fmtMin=m=>m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min';
 setInterval(()=>{if(!S.cur||!S.cur.startedAt)return;for(const id of ['wt','wt2','wt3']){const el=document.getElementById(id);if(el)el.textContent=clock(Date.now()-S.cur.startedAt)}},1000);
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
