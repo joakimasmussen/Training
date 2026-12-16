@@ -136,7 +136,7 @@ const EXTRA={
 };
 
 // ---------- state ----------
-const S={tab:'today',sessions:{},body:{},cfg:{goal:'muscle',vars:{}},cur:null,mode:'local',effort:'1-2',lift:null,goalOpen:false,draft:{},sure:null};
+const S={pending:null,tab:'today',sessions:{},body:{},cfg:{goal:'muscle',vars:{}},cur:null,mode:'local',effort:'1-2',lift:null,goalOpen:false,draft:{},sure:null};
 let db=null;
 const LS='gymapp.v1';
 try{const c=JSON.parse(localStorage.getItem(LS)||'null');if(c){S.sessions=c.sessions||{};S.body=c.body||{};S.cfg=Object.assign(S.cfg,c.cfg||{})}}catch(e){}
@@ -220,6 +220,8 @@ function reminders(){
  if(!lastIb)out.push({h:'Do a first body scan',d:'Morning, before breakfast, after the loo, and not right after training.'});
  else if(daysBetween(lastIb,t)>=28)out.push({h:'Time for a body scan',d:'Last scan was '+daysBetween(lastIb,t)+' days ago. Morning, before breakfast and not after training.'});
  if(isDeload())out.push({h:'Easier week',d:'Half the sets this week so your joints catch up.'});
+ let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
+ if(doneSessions().length>=3&&(!lb||daysBetween(lb,t)>=30))out.push({h:'Save a backup',d:'Your training history is only on this phone. Progress tab, then Save backup.'});
  return out;
 }
 
@@ -354,13 +356,17 @@ function liftPts(key){return doneSessions().filter(s=>s.log&&s.log[key]&&s.log[k
 function vProgress(){
  const keys=[];for(const s of doneSessions())for(const k in (s.log||{}))if(!keys.includes(k)&&s.log[k].length)keys.push(k);
  let h=`<div class="col"><span class="sm mute">Heaviest set each session</span><h1>Progress</h1></div>`;
- if(!keys.length)return h+`<div class="card"><p class="empty" style="margin:0">Finish your first workout and your lifts show up here.</p></div>`+vHist();
+ if(!keys.length)return h+`<div class="card"><p class="empty" style="margin:0">Finish your first workout and your lifts show up here.</p></div>`+vHist()+dataCard();
  if(!S.lift||!keys.includes(S.lift))S.lift=keys.includes(exKey('squat'))?exKey('squat'):keys[0];
  const pts=liftPts(S.lift);const first=pts[0].y,lastv=pts[pts.length-1].y;
  h+=`<div class="chips">${keys.map(k=>`<button class="chip ${k===S.lift?'on':''}" data-lift="${esc(k)}">${esc(exName(k))}</button>`).join('')}</div>`;
  h+=`<div class="card"><div class="row" style="align-items:baseline"><span class="big" style="font-size:26px;font-weight:700">${kg(lastv)} kg</span><span class="sm ${lastv>first?'acc':'mute'}" style="font-weight:600">${lastv>first?'+'+kg(lastv-first)+' kg since '+esc(fmtD(pts[0].x)):pts.length+' session'+(pts.length>1?'s':'')}</span></div>${chart('liftch')}</div>`;
  h+=`<div class="card"><span class="lbl">Personal bests</span>${keys.map(k=>`<div class="hist"><span>${esc(exName(k))}</span><b>${kg(best(k))} kg</b></div>`).join('')}</div>`;
- return h+vHist();
+ return h+vHist()+dataCard();
+}
+function dataCard(){
+ let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -399,6 +405,15 @@ function readDraft(){
  const w=$('#w'),r=$('#r');if(!w||!r)return;S.draft[x.key]={w:num(w.value),r:num(r.value)};
 }
 async function saveCur(){S.cur.t=Date.now();await put('sessions',S.cur.id,S.cur)}
+document.addEventListener('change',async e=>{
+ if(e.target.id!=='restoreFile')return;const f=e.target.files&&e.target.files[0];if(!f)return;
+ try{const j=JSON.parse(await f.text());if(!j||j.app!=='gymapp'||!j.sessions||typeof j.sessions!=='object'||!j.body||typeof j.body!=='object')throw 0;
+  const n=Object.values(j.sessions).filter(s=>s&&s.done).length,nb=Object.values(j.body).filter(b=>b&&b.type==='inbody').length;
+  const when=/^\d{4}-\d{2}-\d{2}$/.test(j.saved||'')?fmtD(j.saved)+' '+j.saved.slice(0,4):'an unknown date';
+  S.pending={data:j,info:'Backup from '+when+' with '+n+' workouts and '+nb+' body scans. What is on this phone now will be replaced.'};
+ }catch(x){S.pending=null;toast('That file is not a gym backup')}
+ e.target.value='';render();
+});
 document.addEventListener('input',e=>{if(e.target.id==='w'||e.target.id==='r')readDraft()});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -414,6 +429,15 @@ document.addEventListener('click',async e=>{
  const cur=S.cur;const p=cur?plan(cur.workout,cur.goal,cur.deload):null;const stp=p?steps(p)[cur.idx||0]:null;const x=stp?stepNow(cur,stp).x:null;
  switch(a){
  case 'goal':S.goalOpen=!S.goalOpen;render();break;
+ case 'backup':{
+  const name='gym-backup-'+today()+'.json';const file=new File([JSON.stringify({app:'gymapp',v:1,saved:today(),sessions:S.sessions,body:S.body,cfg:S.cfg})],name,{type:'application/json'});
+  let ok=false,cancel=false;
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Gym backup'});ok=true}}catch(x){if(x&&x.name==='AbortError')cancel=true}
+  if(!ok&&!cancel){try{const u=URL.createObjectURL(file);const l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);ok=true}catch(x){}}
+  if(ok){try{localStorage.setItem('gymapp.lastBackup',today())}catch(x){}toast('Backup saved');render()}else if(!cancel)toast('Could not save a backup here');
+  break}
+ case 'restoreNo':S.pending=null;render();break;
+ case 'restoreYes':{const j=S.pending&&S.pending.data;if(!j)break;S.sessions=j.sessions;S.body=j.body;S.cfg=Object.assign({goal:'muscle',vars:{}},j.cfg||{});S.pending=null;S.draft={};findCur();fixIds();cache();render();toast('Backup restored');break}
  case 'start':
   if(!S.cur){S.cur={id:uid(),date:today(),workout:nextWorkout(),goal:S.cfg.goal||'muscle',deload:isDeload(),log:{},idx:0,fin:false,done:false,startedAt:Date.now()};S.draft={};await saveCur()}
   S.tab='train';render();scrollTo(0,0);break;
@@ -456,6 +480,9 @@ async function keepAwake(){try{if(document.visibilityState==='visible'&&'wakeLoc
 document.addEventListener('visibilitychange',keepAwake);
 document.addEventListener('click',keepAwake,true);
 keepAwake();
+
+// ---------- offline support (only on the app's own address) ----------
+if('serviceWorker' in navigator&&(/github\.io$/.test(location.hostname)||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 // ---------- boot ----------
 fixIds();render();
