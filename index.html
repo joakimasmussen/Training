@@ -547,16 +547,17 @@ document.addEventListener('click',async e=>{
   if(ok){try{localStorage.setItem('gymapp.lastBackup',today())}catch(x){}toast('Backup saved');render()}else if(!cancel)toast('Could not save a backup here');
   break}
  case 'restoreNo':S.pending=null;render();break;
- case 'restoreYes':{const j=S.pending&&S.pending.data;if(!j)break;S.sessions=j.sessions;S.body=j.body;S.cfg=Object.assign({goal:'muscle',vars:{}},j.cfg||{});S.pending=null;S.draft={};findCur();fixIds();cache();render();toast('Backup restored');break}
+ case 'restoreYes':{const j=S.pending&&S.pending.data;if(!j)break;S.sessions=j.sessions;S.body=j.body;S.cfg=Object.assign({goal:'muscle',vars:{}},j.cfg||{});S.pending=null;S.draft={};findCur();fixIds();fixDates();cache();render();toast('Backup restored');break}
  case 'start':
   if(!S.cur){S.cur={id:uid(),date:today(),workout:nextWorkout(),goal:S.cfg.goal||'muscle',deload:isDeload(),log:{},idx:0,fin:false,done:false,startedAt:Date.now()};S.draft={};await saveCur()}
+  else{freshen(S.cur);await saveCur()}
   S.tab='train';render();scrollTo(0,0);break;
  case 'w-':case 'w+':{readDraft();const d=S.draft[x.key]||{};let w=d.w;const s=suggest(x);if(w==null)w=s.w!=null?s.w:0;const st=EX[x.b].eq==='cable'?1.5:inc(x.b,w);w=Math.max(0,Math.round((a==='w+'?w+st:w-st)*100)/100);S.draft[x.key]=Object.assign(d,{w});render();break}
  case 'r-':case 'r+':{readDraft();const d=S.draft[x.key]||{};let r=d.r!=null?d.r:x.lo;r=Math.max(0,r+(a==='r+'?1:-1));S.draft[x.key]=Object.assign(d,{r});render();break}
  case 'tick':{
   readDraft();const d=S.draft[x.key]||{};const w=d.w,r=d.r;
   if(w==null||r==null||r<1){toast('Enter weight and reps first');break}
-  const before=best(x.key);
+  freshen(cur);const before=best(x.key);
   cur.log[x.key]=(cur.log[x.key]||[]).concat([{w,r,rir:S.effort,t:Date.now()}]);
   const n=cur.log[x.key].length,nw=stepNow(cur,stp);let sec=x.rest,adv=false;
   if(stp.b){if(nw.done){sec=150;adv=true}else if(x.key===stp.a.key&&(cur.log[stp.b.key]||[]).length<stp.b.sets)sec=0;else sec=60}
@@ -573,7 +574,7 @@ document.addEventListener('click',async e=>{
  case 'swap':{const alts=[null].concat(Object.keys(EX[x.b].alt));const curv=(S.cfg.vars||{})[x.b]||null;const nv=alts[(alts.indexOf(curv)+1)%alts.length];const vars=Object.assign({},S.cfg.vars||{});if(nv)vars[x.b]=nv;else delete vars[x.b];await put('config','main',Object.assign({},S.cfg,{vars}));render();toast('Now: '+exName(exKey(x.b)));break}
  case 'fin':cur.fin=!cur.fin;await saveCur();render();break;
  case 'wu':readDraft();cur.wu=true;S.open='none';await saveCur();render();break;
- case 'finish':cur.done=true;cur.finishedAt=Date.now();await put('sessions',cur.id,cur);const mins=durMin(cur);S.cur=null;S.draft={};rest=null;drawTimer();S.tab='today';render();scrollTo(0,0);toast('Workout saved · '+fmtMin(mins||0));break;
+ case 'finish':cur.done=true;cur.finishedAt=Date.now();{const ts=Object.values(cur.log||{}).flat().map(z=>z.t||0).filter(Boolean);if(ts.length){const f=Math.min(...ts);cur.date=ld(new Date(f));if(f-cur.startedAt>4*3600000)cur.startedAt=f-10*60000}}await put('sessions',cur.id,cur);const mins=durMin(cur);S.cur=null;S.draft={};rest=null;drawTimer();S.tab='today';render();scrollTo(0,0);toast('Workout saved · '+fmtMin(mins||0));break;
  case 'abandon':if(S.sure==='abandon'){await drop('sessions',cur.id);S.cur=null;S.sure=null;rest=null;drawTimer();S.tab='today';render()}else{S.sure='abandon';render()}break;
  case 'plus30':if(rest){rest.end=Math.max(rest.end,Date.now())+30000;rest.total+=30;rest.beeped=false;drawTimer()}break;
  case 'skip':rest=null;drawTimer();break;
@@ -594,8 +595,21 @@ keepAwake();
 // ---------- offline support (only on the app's own address) ----------
 if('serviceWorker' in navigator&&(/github\.io$/.test(location.hostname)||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 
+// ---------- date a workout by when the sets were actually done ----------
+function fixDates(){
+ let changed=false;
+ for(const s of Object.values(S.sessions)){
+  const ts=Object.values(s.log||{}).flat().map(z=>z.t||0).filter(Boolean);if(!ts.length)continue;
+  const f=Math.min(...ts);const fd=ld(new Date(f));
+  if(s.startedAt&&f-s.startedAt>4*3600000){s.startedAt=f-10*60000;changed=true}
+  if(s.date!==fd){s.date=fd;changed=true}
+ }
+ if(changed){cache();if(db)for(const s of Object.values(S.sessions))db.doc('sessions/'+s.id).set(JSON.parse(JSON.stringify(s))).catch(()=>{})}
+}
+function freshen(c){if(c&&!Object.values(c.log||{}).flat().length&&(c.date!==today()||Date.now()-c.startedAt>4*3600000)){c.date=today();c.startedAt=Date.now();c.wu=false}}
+
 // ---------- boot ----------
-fixIds();render();
+fixIds();fixDates();render();
 (async()=>{
  try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
  if(!db){render();return}
