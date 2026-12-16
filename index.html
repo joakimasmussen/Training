@@ -219,7 +219,7 @@ function plan(w,goal,deload){
   return {b,key:exKey(b),name:exName(exKey(b)),sets:deload?Math.max(1,Math.ceil(e.s/2)):e.s,lo,hi,rest,ss:e.ss,per:e.per,alt:e.alt}});
  const x=EXTRA[goal]||{};return {list,pre:x.pre,fin:x.fin};
 }
-function inc(b,w){const e=EX[b];if(e.eq==='db')return w<20?2:2.5;if(e.eq==='bar')return e.low?5:2.5;return 2.5}
+function inc(b,w){const e=EX[b];if(e.eq==='db')return w<20?2:2.5;if(e.eq==='bar')return e.low?5:2.5;if(e.eq==='cable')return b==='tri'||b==='face'?1.5:3;return 2.5}
 function lastLog(key,beforeId){
  const d=doneSessions().filter(s=>s.id!==beforeId&&s.log&&s.log[key]&&s.log[key].length);
  const s=d[d.length-1];return s?{date:s.date,sets:s.log[key]}:null;
@@ -232,7 +232,7 @@ function suggest(p){
  const ib=inc(p.b,top);
  if(hit&&top>0)return {w:top+ib,r:p.lo,up:true,note:'Top of range last time: +'+kg(ib)+' kg',last:L};
  const f1=L.sets[0];
- if(f1&&f1.r<p.lo&&top>0){const sd=EX[p.b].eq==='bar'?2.5:inc(p.b,top);let nw=Math.round(top*.9/sd)*sd;if(nw>=top)nw=top-sd;nw=Math.max(0,nw);return {w:nw,r:p.lo,up:false,down:true,note:'Only '+f1.r+' reps on set 1 last time (aim '+p.lo+'–'+p.hi+'): −'+kg(Math.round((top-nw)*100)/100)+' kg',last:L}}
+ if(f1&&f1.r<p.lo&&top>0){const sd=EX[p.b].eq==='bar'?2.5:inc(p.b,top);let nw=top-Math.max(1,Math.round(top*.1/sd))*sd;nw=Math.max(0,nw);return {w:nw,r:p.lo,up:false,down:true,note:'Only '+f1.r+' reps on set 1 last time (aim '+p.lo+'–'+p.hi+'): −'+kg(Math.round((top-nw)*100)/100)+' kg',last:L}}
  return {w:top,r:Math.min(p.hi,Math.max(p.lo,(L.sets[0]&&L.sets[0].r)||p.lo)),up:false,note:'Same weight, aim for more reps',last:L};
 }
 function best(key){let b=0;for(const s of doneSessions()){const l=s.log&&s.log[key];if(l)for(const x of l)b=Math.max(b,x.w||0)}return b}
@@ -550,7 +550,7 @@ document.addEventListener('click',async e=>{
  case 'start':
   if(!S.cur){S.cur={id:uid(),date:today(),workout:nextWorkout(),goal:S.cfg.goal||'muscle',deload:isDeload(),log:{},idx:0,fin:false,done:false,startedAt:Date.now()};S.draft={};await saveCur()}
   S.tab='train';render();scrollTo(0,0);break;
- case 'w-':case 'w+':{readDraft();const d=S.draft[x.key]||{};let w=d.w;const s=suggest(x);if(w==null)w=s.w!=null?s.w:0;const st=inc(x.b,w);w=Math.max(0,a==='w+'?w+st:w-st);S.draft[x.key]=Object.assign(d,{w});render();break}
+ case 'w-':case 'w+':{readDraft();const d=S.draft[x.key]||{};let w=d.w;const s=suggest(x);if(w==null)w=s.w!=null?s.w:0;const st=EX[x.b].eq==='cable'?1.5:inc(x.b,w);w=Math.max(0,Math.round((a==='w+'?w+st:w-st)*100)/100);S.draft[x.key]=Object.assign(d,{w});render();break}
  case 'r-':case 'r+':{readDraft();const d=S.draft[x.key]||{};let r=d.r!=null?d.r:x.lo;r=Math.max(0,r+(a==='r+'?1:-1));S.draft[x.key]=Object.assign(d,{r});render();break}
  case 'tick':{
   readDraft();const d=S.draft[x.key]||{};const w=d.w,r=d.r;
