@@ -97,6 +97,10 @@ const today=()=>ld(new Date());
 const daysBetween=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
 const fmtD=s=>pd(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'});
 const kg=w=>(Math.round(w*100)/100).toString().replace('.',',');
+const clock=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return h?h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):m+':'+String(s).padStart(2,'0')};
+const durMin=s=>s&&s.startedAt&&s.finishedAt?Math.round((s.finishedAt-s.startedAt)/60000):null;
+const fmtMin=m=>m>=60?Math.floor(m/60)+' h '+(m%60)+' min':m+' min';
+setInterval(()=>{const el=document.getElementById('wt');if(el&&S.cur&&S.cur.startedAt)el.textContent=clock(Date.now()-S.cur.startedAt)},1000);
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
@@ -269,7 +273,7 @@ function vToday(){
  h+=p.list.map(x=>{const s=suggest(x);const done=S.cur&&S.cur.log[x.key]?S.cur.log[x.key].length:0;return `<div class="ex"><div class="col"><b>${esc(x.name)}</b><span class="sm mute">${x.sets} × ${x.lo}–${x.hi}${x.per?' '+x.per:''}${x.ss?' · '+x.ss:''}</span></div><div class="r col"><b>${s.w==null?'set weight':kg(s.w)+' kg'}</b><span class="sm ${s.up?'acc':'mute'}">${done?done+'/'+x.sets+' done':(s.up?'+'+kg(s.w-Math.max(...s.last.sets.map(z=>z.w||0)))+' kg today':(s.last?'same as last':'new'))}</span></div></div>`}).join('');
  if(p.fin)h+=`<div class="ex"><div class="col"><b>Finisher</b><span class="sm mute">${esc(p.fin)}</span></div></div>`;
  h+=`<button class="btn" data-a="start">${S.cur?'Continue workout':'Start workout '+w}</button></div>`;
- h+=`<div class="card"><div class="row"><div class="col"><span class="big" style="font-size:26px;font-weight:700">${last28}<span class="mute" style="font-size:16px"> / 12</span></span><span class="sm mute">sessions in the last 4 weeks</span></div><div class="col" style="text-align:right"><span class="big" style="font-size:26px;font-weight:700">${d.length}</span><span class="sm mute">total</span></div></div></div>`;
+ h+=`<div class="card"><div class="row"><div class="col"><span class="big" style="font-size:26px;font-weight:700">${last28}<span class="mute" style="font-size:16px"> / 12</span></span><span class="sm mute">sessions in the last 4 weeks</span></div><div class="col" style="text-align:right"><span class="big" style="font-size:26px;font-weight:700">${d.length}</span><span class="sm mute">total</span></div></div>${(()=>{const m=d.filter(s=>daysBetween(s.date,today())<28).map(durMin).filter(x=>x!=null&&x>0&&x<240);return m.length?`<div class="row" style="border-top:1px solid var(--line);padding-top:10px"><span class="sm mute">Average workout, last 4 weeks</span><b>${fmtMin(Math.round(avg(m)))}</b></div>`:''})()}</div>`;
  return h;
 }
 function vTrain(){
@@ -281,7 +285,7 @@ function vTrain(){
   h+=`<div class="col"><span class="sm mute">Workout ${c.workout} · all lifts done</span><h1>${p.fin?'Finisher':'Nice work'}</h1></div>`;
   if(p.fin)h+=`<div class="card"><b>${esc(p.fin)}</b><button class="${c.fin?'btn2':'btn'}" data-a="fin">${c.fin?'Done ✓':'Mark finisher done'}</button></div>`;
   const vol=Object.values(c.log).flat().reduce((a,s)=>a+(s.w||0)*(s.r||0),0);
-  h+=`<div class="card"><div class="row"><span class="mute">Sets logged</span><b>${Object.values(c.log).flat().length}</b></div><div class="row"><span class="mute">Total lifted</span><b>${Math.round(vol).toLocaleString('da-DK')} kg</b></div><button class="btn" data-a="finish">Finish and save</button></div>`;
+  h+=`<div class="card"><div class="row"><span class="mute">Workout time</span><b id="wt">${clock(Date.now()-c.startedAt)}</b></div><div class="row"><span class="mute">Sets logged</span><b>${Object.values(c.log).flat().length}</b></div><div class="row"><span class="mute">Total lifted</span><b>${Math.round(vol).toLocaleString('da-DK')} kg</b></div><button class="btn" data-a="finish">Finish and save</button></div>`;
   h+=exList(p,i);return h;
  }
  const x=p.list[i];const logged=c.log[x.key]||[];const s=suggest(x);
@@ -291,7 +295,7 @@ function vTrain(){
  const r=dr.r!=null?dr.r:(prev?prev.r:s.r);
  const last=s.last?s.last.sets.map(z=>z.r).join(', '):'';
  const allDone=logged.length>=x.sets;
- h+=`<div class="row"><div class="col"><span class="sm mute">Workout ${c.workout}${c.deload?' · easier week':''} · exercise ${i+1} of ${p.list.length}</span><h1>${esc(x.name)}</h1><span class="sm mute">${x.sets} × ${x.lo}–${x.hi}${x.per?' '+x.per:''} · stop with 1–2 reps left${x.ss?' · '+x.ss:''}</span></div></div>`;
+ h+=`<div class="row"><div class="col"><span class="sm mute">Workout ${c.workout}${c.deload?' · easier week':''} · exercise ${i+1} of ${p.list.length}</span><h1>${esc(x.name)}</h1><span class="sm mute">${x.sets} × ${x.lo}–${x.hi}${x.per?' '+x.per:''} · stop with 1–2 reps left${x.ss?' · '+x.ss:''}</span></div><div class="col" style="text-align:right;flex:none;align-self:flex-start"><span class="lbl">Time</span><span class="big" id="wt" style="font-size:22px;font-weight:700">${clock(Date.now()-c.startedAt)}</span></div></div>`;
  if(!c.wu&&i===0&&!logged.length)h+=`<div class="card"><div class="row"><h2>Warm-up</h2><span class="sm mute">5–7 min</span></div><span class="mute">Rower, ski erg, bike or treadmill at an easy-to-moderate pace${p.pre?'. Then: '+esc(p.pre):''}.</span><div class="row"><button class="btn" data-a="wu" style="flex:1">Warm-up done</button><button class="ghost" data-a="wu">Skip</button></div></div>`;
  if(!logged.length&&EX[x.b].big){const W=num(w);const first=!p.list.slice(0,i).some(q=>EX[q.b].big);const rs=rampSets(x,W,first);
   h+=`<div class="card"><div class="row"><span class="lbl">Ramp-up sets · not logged</span><span class="sm mute">${first?'first lift: full ramp':'already warm: short ramp'}</span></div>${rs.length?rs.map((z,k)=>`<div class="ex"><div class="col"><b>${kg(z.w)} kg × ${z.r}</b><span class="sm mute">${esc(z.plates)}</span></div><div class="r col"><span class="sm">${k===rs.length-1?'then rest 2 min':'rest '+z.rest}</span><span class="sm mute">${z.pct}</span></div></div>`).join('')+`<span class="sm mute">Move fast and smooth, never close to tiring. Then start your working sets at ${kg(W)} kg.</span>`:`<span class="sm mute">Set today's weight below and the ramp-up sets appear here.</span>`}</div>`}
@@ -343,7 +347,7 @@ function vProgress(){
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
  if(!d.length)return '';
- return `<div class="card"><span class="lbl">Recent workouts</span>${d.map(s=>`<div class="hist"><span>${esc(fmtD(s.date))} · Workout ${esc(s.workout)}</span><span class="sm mute">${Object.values(s.log||{}).flat().length} sets</span><button class="del ${S.sure==='s'+s.id?'sure':''}" data-dels="${esc(s.id)}">${S.sure==='s'+s.id?'Delete?':'Delete'}</button></div>`).join('')}</div>`;
+ return `<div class="card"><span class="lbl">Recent workouts</span>${d.map(s=>`<div class="hist"><span>${esc(fmtD(s.date))} · Workout ${esc(s.workout)}</span><span class="sm mute">${Object.values(s.log||{}).flat().length} sets${durMin(s)!=null?' · '+fmtMin(durMin(s)):''}</span><button class="del ${S.sure==='s'+s.id?'sure':''}" data-dels="${esc(s.id)}">${S.sure==='s'+s.id?'Delete?':'Delete'}</button></div>`).join('')}</div>`;
 }
 function vBody(){
  const v=verdict();const ib=bodyList('inbody');const lw=ib.filter(x=>x.weight!=null).slice(-1)[0];const lm=ib.filter(x=>x.muscle!=null).slice(-1)[0];
@@ -414,7 +418,7 @@ document.addEventListener('click',async e=>{
  case 'swap':{const alts=[null].concat(Object.keys(EX[x.b].alt));const curv=(S.cfg.vars||{})[x.b]||null;const nv=alts[(alts.indexOf(curv)+1)%alts.length];const vars=Object.assign({},S.cfg.vars||{});if(nv)vars[x.b]=nv;else delete vars[x.b];await put('config','main',Object.assign({},S.cfg,{vars}));render();toast('Now: '+exName(exKey(x.b)));break}
  case 'fin':cur.fin=!cur.fin;await saveCur();render();break;
  case 'wu':readDraft();cur.wu=true;await saveCur();render();break;
- case 'finish':cur.done=true;cur.finishedAt=Date.now();await put('sessions',cur.id,cur);S.cur=null;S.draft={};rest=null;drawTimer();S.tab='today';render();scrollTo(0,0);toast('Workout saved');break;
+ case 'finish':cur.done=true;cur.finishedAt=Date.now();await put('sessions',cur.id,cur);const mins=durMin(cur);S.cur=null;S.draft={};rest=null;drawTimer();S.tab='today';render();scrollTo(0,0);toast('Workout saved · '+fmtMin(mins||0));break;
  case 'abandon':if(S.sure==='abandon'){await drop('sessions',cur.id);S.cur=null;S.sure=null;rest=null;drawTimer();S.tab='today';render()}else{S.sure='abandon';render()}break;
  case 'plus30':if(rest){rest.end=Math.max(rest.end,Date.now())+30000;rest.total+=30;rest.beeped=false;drawTimer()}break;
  case 'skip':rest=null;drawTimer();break;
