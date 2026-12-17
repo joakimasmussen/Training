@@ -472,7 +472,7 @@ function vProgress(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. App version: 17 Dec 2026. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -607,6 +607,11 @@ function fixDates(){
  if(changed){cache();if(db)for(const s of Object.values(S.sessions))db.doc('sessions/'+s.id).set(JSON.parse(JSON.stringify(s))).catch(()=>{})}
 }
 function freshen(c){if(c&&!Object.values(c.log||{}).flat().length&&(c.date!==today()||Date.now()-c.startedAt>4*3600000)){c.date=today();c.startedAt=Date.now();c.wu=false}}
+
+// ---------- pick up new versions and the new day when the app comes back ----------
+const LOADED=Date.now();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(Date.now()-LOADED>3600000&&!rest&&!(S.cur&&Object.values(S.cur.log||{}).flat().length)){location.reload();return}fixDates();if(S.tab!=='train')render()});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rest)location.reload()});
 
 // ---------- boot ----------
 fixIds();fixDates();render();

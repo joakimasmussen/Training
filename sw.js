@@ -1,5 +1,5 @@
 // Keeps the app working without signal: the page is fetched fresh when online (3 s limit), else served from the phone.
-const C='gym-v1';
+const C='gym-v2';
 const CORE=['./','./index.html','./manifest.json','./icon-180.png','./icon-512.png'];
 const within=(p,ms)=>new Promise((ok,no)=>{const t=setTimeout(()=>no('timeout'),ms);p.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);no(e)})});
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
