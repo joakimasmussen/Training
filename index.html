@@ -17,6 +17,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0E0F11;--card:#1A1C20;--card2:#26292F;--line:#2A2D33;--ink:#F2F3F5;--mute:#A3A8B0;--acc:#C6F432;--accink:#0E0F11;--warn:#FFB547;--bad:#FF7A6B}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{background:var(--bg);color:var(--ink);touch-action:manipulation}
 button,input,a{touch-action:manipulation}
 body{font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
@@ -230,6 +231,8 @@ function suggest(p){
  const top=Math.max(...L.sets.map(s=>s.w||0));
  const hit=L.sets.length>=p.sets&&L.sets.every(s=>s.r>=p.hi);
  const ib=inc(p.b,top);
+ const easy=S.cur?S.cur.deload:isDeload();
+ if(hit&&top>0&&easy)return {w:top,r:p.lo,up:false,note:'Easier week: same weight, fewer sets',last:L};
  if(hit&&top>0)return {w:top+ib,r:p.lo,up:true,note:'Top of range last time: +'+kg(ib)+' kg',last:L};
  const f1=L.sets[0];
  if(f1&&f1.r<p.lo&&top>0){const sd=EX[p.b].eq==='bar'?2.5:inc(p.b,top);let nw=top-Math.max(1,Math.round(top*.1/sd))*sd;nw=Math.max(0,nw);return {w:nw,r:p.lo,up:false,down:true,note:'Only '+f1.r+' reps on set 1 last time (aim '+p.lo+'–'+p.hi+'): −'+kg(Math.round((top-nw)*100)/100)+' kg',last:L}}
@@ -415,10 +418,10 @@ function vTrain(){
  else h+=`<div class="sets">${Array.from({length:Math.max(x.sets,logged.length)},(_,k)=>{const L=logged[k];const cur=!allDone&&k===logged.length;return `<div class="set ${L?'dn':''} ${cur?'cur':''}"><span>Set ${k+1}</span><b>${L?kg(L.w)+' × '+L.r:(cur?'now':'–')}</b></div>`}).join('')}</div>`;
  h+=`<span class="sm ${!logged.length&&s.up?'acc':!logged.length&&s.down?'warn':'mute'}" style="text-align:center">${s.last?'Last time '+kg(Math.max(...s.last.sets.map(z=>z.w||0)))+' kg × '+esc(last)+' · ':''}${esc(s.note)}</span>`;
  h+=`<div class="dock"><button class="tickbtn" data-a="tick">${allDone?'Log an extra set':(S0.b?'Tick '+esc(shortName(x.name).toLowerCase())+' set '+(logged.length+1):'Tick set '+(logged.length+1))}</button></div>`;
- h+=`<div class="row" style="justify-content:center;flex-wrap:wrap">${now.any?'<button class="ghost" data-a="undo">Undo last set</button>':''}${x.alt&&!S0.b?`<button class="ghost" data-a="swap">Swap exercise</button>`:''}<button class="ghost" data-a="next">${allDone?'Next exercise':'Skip'}</button></div>`;
+ h+=`<div class="row" style="justify-content:center;flex-wrap:wrap">${now.any?'<button class="ghost" data-a="undo">Undo last set</button>':''}${x.alt&&!S0.b&&!logged.length?`<button class="ghost" data-a="swap">Swap exercise</button>`:''}<button class="ghost" data-a="next">${allDone?'Next exercise':'Skip'}</button></div>`;
  return h;
 }
-function plates(total){let side=(total-20)/2;if(side<=0)return 'Empty bar';const out=[];for(const p of [20,15,10,5,2.5,1.25])while(side>=p-1e-9){out.push(p);side-=p}return 'Bar + '+out.map(kg).join(' + ')+' per side'}
+function plates(total){let side=(total-20)/2;if(side<=0)return 'Empty bar';const out=[];for(const p of [20,15,10,5,2.5,1.25])while(side>=p-1e-9){out.push(p);side-=p}const real=20+2*out.reduce((a,b)=>a+b,0);return 'Bar + '+out.map(kg).join(' + ')+' per side'+(Math.abs(real-total)>.01?' (= '+kg(real)+' kg, nearest you can load)':'')}
 function rampSets(x,W,first){
  if(!W||W<=0)return [];const r25=v=>Math.round(v/2.5)*2.5;const bar=EX[x.b].eq==='bar'&&!x.key.includes(':');
  const plan=first?(x.b==='dl'?[[.4,5],[.6,3],[.8,1]]:[[0,10],[.4,5],[.6,3],[.8,1]]):[[.5,5],[.75,2]];
@@ -473,7 +476,7 @@ function vProgress(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. App version: 17 Dec 2026. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. App version: 17 Dec 2026 b. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -556,6 +559,7 @@ document.addEventListener('click',async e=>{
  case 'w-':case 'w+':{readDraft();const d=S.draft[x.key]||{};let w=d.w;const s=suggest(x);if(w==null)w=s.w!=null?s.w:0;const st=EX[x.b].eq==='cable'?1.5:inc(x.b,w);w=Math.max(0,Math.round((a==='w+'?w+st:w-st)*100)/100);S.draft[x.key]=Object.assign(d,{w});render();break}
  case 'r-':case 'r+':{readDraft();const d=S.draft[x.key]||{};let r=d.r!=null?d.r:x.lo;r=Math.max(0,r+(a==='r+'?1:-1));S.draft[x.key]=Object.assign(d,{r});render();break}
  case 'tick':{
+  if(Date.now()-(S.lastTick||0)<1200)break;S.lastTick=Date.now();
   readDraft();const d=S.draft[x.key]||{};const w=d.w,r=d.r;
   if(w==null||r==null||r<1){toast('Enter weight and reps first');break}
   freshen(cur);const before=best(x.key);
@@ -612,7 +616,7 @@ function freshen(c){if(c&&!Object.values(c.log||{}).flat().length&&(c.date!==tod
 // ---------- pick up new versions and the new day when the app comes back ----------
 const LOADED=Date.now();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(Date.now()-LOADED>3600000&&!rest&&!(S.cur&&Object.values(S.cur.log||{}).flat().length)){location.reload();return}fixDates();if(S.tab!=='train')render()});
-if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rest)location.reload()});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rest&&!S.cur)location.reload()});
 
 // ---------- boot ----------
 fixIds();fixDates();render();
