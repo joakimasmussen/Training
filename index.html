@@ -341,10 +341,11 @@ const EQI={bar:'<path d="M2 12h20M5 7v10M8 8.5v7M16 8.5v7M19 7v10"/>',db:'<path 
 const unitOf=x=>{const q=eqOf(x.key);return q==='db'?'kg per dumbbell (per arm)':q==='cable'?'kg per arm / side':q==='bar'?'kg total, bar included':q==='body'?'kg added':'kg'};
 const eqOf=k=>({'squat:hack':'machine','pull:pu':'body','row:cs':'machine'})[k]||EX[k.split(':')[0]].eq;
 const icon=(k,cls)=>`<span class="ic ${cls||''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EQI[k]||EQI.bar}</svg></span>`;
+function nextDay(){const t=pd(today());const doneToday=doneSessions().some(s=>s.date===today());for(let k=doneToday?1:0;k<8;k++){const x=new Date(t.getFullYear(),t.getMonth(),t.getDate()+k);if([3,5,0].includes(x.getDay()))return {k,x}}return {k:0,x:t}}
 const delta=s=>s.last?Math.max(...s.last.sets.map(z=>z.w||0)):0;
 function vToday(){
  const g=S.cfg.goal||'muscle';const w=S.cur?S.cur.workout:nextWorkout();const dl=S.cur?S.cur.deload:isDeload();
- const p=plan(w,g,dl);const st=steps(p);
+ const p=plan(w,g,dl);const st=steps(p);const nd=nextDay();
  const now=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
  const rem=reminders();
  const d=doneSessions();const last28=d.filter(s=>daysBetween(s.date,today())<28).length;
@@ -352,7 +353,7 @@ function vToday(){
  let h=`<div class="row"><span class="mute" style="font-size:14px">${esc(now)}</span><button class="tog" data-a="goal">${esc(GOALS[g].n)}</button></div>`;
  if(S.goalOpen)h+=`<div class="card"><h2>Your goal</h2><p class="sm mute" style="margin:0">The A/B lifting stays the core. The goal changes reps and adds extra work.</p>${Object.entries(GOALS).map(([k,v])=>`<button class="goal ${g===k?'on':''}" data-goal="${k}"><b>${v.n}</b><span>${v.d}</span></button>`).join('')}</div>`;
  const tops=p.list.filter(x=>EX[x.b].big).slice(0,2).map(x=>{const s=suggest(x);return `<div class="mini"><span>${esc(x.name)}</span><b>${s.w==null?'set weight':kg(s.w)+' kg'}${s.up?' · +'+kg(s.w-delta(s)):s.down?' · −'+kg(Math.round((delta(s)-s.w)*100)/100):''}</b></div>`}).join('');
- h+=`<div class="hero"><div class="col"><span style="font-size:14px;font-weight:600">${S.cur?'In progress':'Today'}${dl?' · easier week':''}</span><h1>Workout ${w}</h1><span style="font-size:15px">${st.length} exercises · about ${estMin} min</span></div><div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tops}</div><button class="go" data-a="start">${S.cur?'Continue workout':'Start workout'}</button></div>`;
+ h+=`<div class="hero"><div class="col"><span style="font-size:14px;font-weight:600">${S.cur?'In progress':nd.k===0?'Today':(nd.k===1?'Tomorrow':'Next')+' · '+nd.x.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})}${dl?' · easier week':''}</span><h1>Workout ${w}</h1><span style="font-size:15px">${st.length} exercises · about ${estMin} min</span></div><div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tops}</div><button class="go" data-a="start">${S.cur?'Continue workout':nd.k===0?'Start workout':'Start now anyway'}</button></div>`;
  h+=rem.map(r=>`<div class="banner"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFB547" stroke-width="2" aria-hidden="true" style="flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><div><b>${esc(r.h)}</b><span class="mute">${esc(r.d)}</span></div></div>`).join('');
  h+=weekStrip();
  h+=`<div class="list"><div class="li">${icon('warm')}<div><b>Warm-up</b><span class="sub">5–7 min cardio, then ramp-up sets${p.pre?' · jumps':''}</span></div></div>`;
