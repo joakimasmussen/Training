@@ -126,6 +126,9 @@ svg.ch{width:100%;height:150px;display:block}
 .cald{display:grid;grid-template-rows:repeat(7,1fr);gap:4px;font-size:10px;color:var(--mute);line-height:1;align-items:center}
 .calg{flex:1;display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
 .calg i{aspect-ratio:1;border-radius:4px;display:block}
+.sw{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:16px;background:var(--card2);position:relative;flex:none;margin:0;cursor:pointer}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:var(--ink);transition:transform .2s}
+.sw:checked{background:var(--acc)}.sw:checked::after{transform:translateX(20px);background:var(--accink)}
 .hin{width:84px;height:44px;font:600 17px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;text-align:center}
 .badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .badge{background:var(--card);border-radius:16px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
@@ -278,14 +281,18 @@ function reminders(){
  else if(daysBetween(lastIb,t)>=28)out.push({h:'Time for a body scan',d:'Last scan was '+daysBetween(lastIb,t)+' days ago. Morning, before breakfast and not after training.'});
  if(isDeload())out.push({h:'Easier week',d:'Half the sets this week so your joints catch up.'});
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- if(doneSessions().length>=3&&(!lb||daysBetween(lb,t)>=30))out.push({h:'Save a backup',d:'Your training history is only on this phone. Progress tab, then Save backup.'});
+ if(doneSessions().length>=3&&(!lb||daysBetween(lb,t)>=30))out.push({h:'Save a backup',d:'Your training history is only on this phone. Tap the gear on Today, then Save backup.'});
  return out;
 }
 
 // ---------- audio ----------
 let ac=null;
 function unlockAudio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
-function beep(){try{if(!ac)return;const t=ac.currentTime;[[0,.3,880],[.45,.3,880],[.9,.3,880],[1.35,.8,1175]].forEach(([o,d,f])=>{const g=ac.createGain(),os=ac.createOscillator();os.type='square';os.frequency.value=f;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.6,t+o+.02);g.gain.setValueAtTime(.6,t+o+d-.05);g.gain.exponentialRampToValueAtTime(.0001,t+o+d);os.connect(g);g.connect(ac.destination);os.start(t+o);os.stop(t+o+d+.02)})}catch(e){}}
+const sound=()=>Object.assign({on:true,vol:.7,type:'beeps'},S.cfg.sound||{});
+const PATS={beeps:[[0,.3,880],[.45,.3,880],[.9,.3,880],[1.35,.8,1175]],bell:[[0,1.3,660],[.65,1.6,990]],short:[[0,.3,1175]]};
+function playSound(so){try{if(!ac)return;const t=ac.currentTime;const gv=Math.max(0,Math.min(1,so.vol))*.9;if(gv<.005)return;const bell=so.type==='bell';
+ (PATS[so.type]||PATS.beeps).forEach(([o,d,f])=>{const g=ac.createGain(),os=ac.createOscillator();os.type=bell?'sine':'square';os.frequency.value=f;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(gv,t+o+.02);if(!bell)g.gain.setValueAtTime(gv,t+o+d-.05);g.gain.exponentialRampToValueAtTime(.0001,t+o+d);os.connect(g);g.connect(ac.destination);os.start(t+o);os.stop(t+o+d+.02)})}catch(e){}}
+function beep(){const so=sound();if(so.on)playSound(so)}
 
 // ---------- rest timer ----------
 let rest=null,tick=null;
@@ -357,7 +364,7 @@ function vToday(){
  const rem=reminders();
  const d=doneSessions();const last28=d.filter(s=>daysBetween(s.date,today())<28).length;
  const mins=d.filter(s=>daysBetween(s.date,today())<28).map(durMin).filter(x=>x!=null&&x>0&&x<240);const estMin=mins.length?Math.round(avg(mins)/5)*5:50;
- let h=`<div class="row"><span class="mute" style="font-size:14px">${esc(now)}</span><button class="tog" data-a="goal">${esc(GOALS[g].n)}</button></div>`;
+ let h=`<div class="row"><span class="mute" style="font-size:14px">${esc(now)}</span><div class="row" style="gap:8px"><button class="tog" data-a="goal">${esc(GOALS[g].n)}</button><button class="tog" data-tab="settings" aria-label="Settings" style="padding:0 9px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>`;
  if(S.goalOpen)h+=`<div class="card"><h2>Your goal</h2><p class="sm mute" style="margin:0">The A/B lifting stays the core. The goal changes reps and adds extra work.</p>${Object.entries(GOALS).map(([k,v])=>`<button class="goal ${g===k?'on':''}" data-goal="${k}"><b>${v.n}</b><span>${v.d}</span></button>`).join('')}</div>`;
  const tops=p.list.filter(x=>EX[x.b].big).slice(0,2).map(x=>{const s=suggest(x);return `<div class="mini"><span>${esc(x.name)}</span><b>${s.w==null?'set weight':kg(s.w)+' kg'}${s.up?' · +'+kg(s.w-delta(s)):s.down?' · −'+kg(Math.round((delta(s)-s.w)*100)/100):''}</b></div>`}).join('');
  h+=`<div class="hero"><div class="col"><span style="font-size:14px;font-weight:600">${S.cur?'In progress':nd.k===0?'Today':(nd.k===1?'Tomorrow':'Next')+' · '+nd.x.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})}${dl?' · easier week':''}</span><h1>Workout ${w}</h1><span style="font-size:15px">${st.length} exercises · about ${estMin} min</span></div><div class="grid3" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tops}</div><button class="go" data-a="start">${S.cur?'Continue workout':nd.k===0?'Start workout':'Start now anyway'}</button></div>`;
@@ -472,7 +479,7 @@ function vProgress(){
  const keys=[];for(const s of doneSessions())for(const k in (s.log||{}))if(!keys.includes(k)&&s.log[k].length)keys.push(k);
  const d=doneSessions();const mins=d.map(durMin).filter(x=>x!=null&&x>0&&x<240);
  let h=`<div class="row" style="align-items:flex-end"><h1>Progress</h1><span class="sm mute">${d.length} workout${d.length===1?'':'s'}${mins.length?' · avg '+Math.round(avg(mins))+' min':''}</span></div>`;
- if(!keys.length)return h+`<div class="card"><p class="empty" style="margin:0">Finish your first workout and your lifts show up here.</p></div>`+calHTML()+vHist()+dataCard();
+ if(!keys.length)return h+`<div class="card"><p class="empty" style="margin:0">Finish your first workout and your lifts show up here.</p></div>`+calHTML()+vHist();
  if(!S.lift||!keys.includes(S.lift))S.lift=keys.includes(exKey('squat'))?exKey('squat'):keys[0];
  const pts=liftPts(S.lift);const first=pts[0].y,lastv=pts[pts.length-1].y;
  h+=`<div class="chips">${keys.map(k=>`<button class="chip ${k===S.lift?'on':''}" data-lift="${esc(k)}">${esc(exName(k))}</button>`).join('')}</div>`;
@@ -480,11 +487,22 @@ function vProgress(){
  h+=`<div class="card" style="border-radius:18px"><span class="sm mute">${S.metric!=='max'?'Estimated 1-rep max: counts both weight and reps':'Heaviest weight lifted each session'}</span><div class="row" style="align-items:baseline"><span class="big" style="font-size:32px;font-weight:700">${kg(lastv)} kg</span><span class="sm ${lastv>first?'acc':'mute'}" style="font-weight:600">${lastv>first?'+'+kg(lastv-first)+' kg since '+esc(fmtD(pts[0].x)):pts.length+' session'+(pts.length>1?'s':'')}</span></div><svg class="ch" id="liftch" role="img" style="height:180px"></svg></div>`;
  h+=badges(keys);
  h+=calHTML();
- return h+vHist()+dataCard();
+ return h+vHist();
+}
+function vSettings(){
+ const so=sound();
+ return `<div class="row"><button class="tog" data-tab="today">‹ Back</button></div><h1>Settings</h1>
+ <div class="card"><h2>Rest timer sound</h2>
+ <label class="row" for="sOn" style="min-height:44px"><span>Sound when rest is over</span><input type="checkbox" id="sOn" class="sw" ${so.on?'checked':''}></label>
+ <div class="col" style="gap:6px"><span class="lbl">Volume</span><div class="row"><input type="range" id="sVol" min="0" max="100" step="5" value="${Math.round(so.vol*100)}" aria-label="Volume" style="flex:1;accent-color:var(--acc);height:44px"><b id="sVolT" style="min-width:48px;text-align:right">${Math.round(so.vol*100)} %</b></div></div>
+ <div class="col" style="gap:6px"><span class="lbl">Sound</span><div class="seg">${[['beeps','Beeps'],['bell','Bell'],['short','Short']].map(([k,n])=>`<button class="${so.type===k?'on':''}" data-sound="${k}">${n}</button>`).join('')}</div></div>
+ <button class="btn" data-a="testSound">Test sound</button>
+ <span class="sm mute">Plays only while the app is open. Your iPhone's volume buttons set the overall level, and nothing plays when the phone is on silent.</span></div>
+ ${dataCard()}`;
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. App version: 17 Dec 2026 c. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. App version: 18 Dec 2026. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -509,7 +527,7 @@ function vBody(){
 
 function render(){
  nav();
- const v={today:vToday,train:vTrain,progress:vProgress,body:vBody}[S.tab]||vToday;
+ const v={today:vToday,train:vTrain,progress:vProgress,body:vBody,settings:vSettings}[S.tab]||vToday;
  $('#app').innerHTML=v();
  if(S.mode==='local')$('#app').insertAdjacentHTML('beforeend','<p class="sm mute" style="text-align:center">Saved on this phone. Use it from the home-screen icon so your history stays in one place.</p>');
  drawCharts();
@@ -536,7 +554,8 @@ document.addEventListener('change',async e=>{
  }catch(x){S.pending=null;toast('That file is not a gym backup')}
  e.target.value='';render();
 });
-document.addEventListener('input',e=>{if(e.target.id==='w'||e.target.id==='r')readDraft()});
+document.addEventListener('input',e=>{if(e.target.id==='w'||e.target.id==='r')readDraft();if(e.target.id==='sVol'){S.cfg.sound=Object.assign(sound(),{vol:+e.target.value/100});const t=$('#sVolT');if(t)t.textContent=e.target.value+' %'}});
+document.addEventListener('change',async e=>{if(e.target.id==='sVol'){await put('config','main',Object.assign({},S.cfg,{sound:Object.assign(sound(),{vol:+e.target.value/100})}));unlockAudio();playSound(Object.assign(sound(),{on:true}))}if(e.target.id==='sOn'){await put('config','main',Object.assign({},S.cfg,{sound:Object.assign(sound(),{on:e.target.checked})}))}});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  unlockAudio();
@@ -547,6 +566,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.go!=null){readDraft();S.edit=null;S.cur.idx=+b.dataset.go;S.sure=null;S.open=null;await saveCur();render();scrollTo(0,0);return}
  if(b.dataset.eset){const [k,i]=b.dataset.eset.split('|');const L=(S.cur&&S.cur.log[k]||[])[+i];S.edit=L?{key:k,i:+i,w:L.w,r:L.r}:null;render();return}
  if(b.dataset.hopen){S.histOpen=S.histOpen===b.dataset.hopen?null:b.dataset.hopen;render();return}
+ if(b.dataset.sound){await put('config','main',Object.assign({},S.cfg,{sound:Object.assign(sound(),{type:b.dataset.sound})}));playSound(sound());render();return}
  if(b.dataset.metric){S.metric=b.dataset.metric;render();return}
  if(b.dataset.dels){const id=b.dataset.dels;if(S.sure==='s'+id){await drop('sessions',id);S.sure=null}else S.sure='s'+id;render();return}
  if(b.dataset.delb){const id=b.dataset.delb;if(S.sure==='b'+id){await drop('body',id);S.sure=null}else S.sure='b'+id;render();return}
@@ -571,6 +591,7 @@ document.addEventListener('click',async e=>{
   if(!S.cur){S.cur={id:uid(),date:today(),workout:nextWorkout(),goal:S.cfg.goal||'muscle',deload:isDeload(),log:{},idx:0,fin:false,done:false,startedAt:Date.now()};S.draft={};await saveCur()}
   else{freshen(S.cur);await saveCur()}
   S.tab='train';render();scrollTo(0,0);break;
+ case 'testSound':unlockAudio();setTimeout(()=>playSound(Object.assign(sound(),{on:true})),60);break;
  case 'histClose':S.histOpen=null;render();break;
  case 'histSave':{const s=S.sessions[b.dataset.id];if(!s)break;let bad=false;document.querySelectorAll('.hin').forEach(inp=>{const L=(s.log[inp.dataset.hk]||[])[+inp.dataset.hi];const v=num(inp.value);if(!L)return;if(v==null||v<0||(inp.dataset.hf==='r'&&v<1)){bad=true;return}L[inp.dataset.hf]=v});if(bad){toast('Check the numbers: one is empty or not valid');break}await put('sessions',s.id,s);S.histOpen=null;render();toast('Workout updated');break}
  case 'editCancel':S.edit=null;render();break;
