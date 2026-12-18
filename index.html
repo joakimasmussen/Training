@@ -502,7 +502,7 @@ function vSettings(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. App version: 18 Dec 2026. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 18 Dec 2026 b. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -521,7 +521,7 @@ function vBody(){
  if(ib.length){const a=ib[ib.length-1],b=ib[ib.length-2];const tr=(x,y)=>b&&x!=null&&y!=null?(x>y?'↑':x<y?'↓':'→'):'';h+=`<div class="hist"><span>Latest ${esc(fmtD(a.date))}</span><span class="sm">Muscle ${a.muscle!=null?kg(a.muscle)+' kg '+tr(a.muscle,b&&b.muscle):'–'} · Fat ${tr(a.fat,b&&b.fat)||(a.fat!=null?'trend after 2 scans':'–')}</span></div>`}
  h+=`</div>`;
  const all=Object.values(S.body).sort((a,b)=>a.date<b.date?1:-1).slice(0,15);
- if(all.length)h+=`<div class="card"><span class="lbl">Entries</span>${all.map(e=>`<div class="hist"><span>${esc(fmtD(e.date))}</span><span class="sm">${e.type==='weight'?kg(e.weight)+' kg':e.type==='waist'?'waist '+kg(e.waist)+' cm':'scan '+(e.weight!=null?kg(e.weight)+' kg':'')}</span><button class="del ${S.sure==='b'+e.id?'sure':''}" data-delb="${esc(e.id)}">${S.sure==='b'+e.id?'Delete?':'Delete'}</button></div>`).join('')}</div>`;
+ if(all.length)h+=`<div class="card"><span class="lbl">Entries</span>${all.map(e=>`<div class="hist"><span>${esc(fmtD(e.date))}${e.date.slice(0,4)!==today().slice(0,4)?' '+esc(e.date.slice(0,4)):''}</span><span class="sm">${e.type==='weight'?kg(e.weight)+' kg':e.type==='waist'?'waist '+kg(e.waist)+' cm':'scan '+(e.weight!=null?kg(e.weight)+' kg':'')}</span><button class="del ${S.sure==='b'+e.id?'sure':''}" data-delb="${esc(e.id)}">${S.sure==='b'+e.id?'Delete?':'Delete'}</button></div>`).join('')}</div>`;
  return h;
 }
 
@@ -547,7 +547,9 @@ function readDraft(){
 async function saveCur(){S.cur.t=Date.now();await put('sessions',S.cur.id,S.cur)}
 document.addEventListener('change',async e=>{
  if(e.target.id!=='restoreFile')return;const f=e.target.files&&e.target.files[0];if(!f)return;
- try{const j=JSON.parse(await f.text());if(!j||j.app!=='gymapp'||!j.sessions||typeof j.sessions!=='object'||!j.body||typeof j.body!=='object')throw 0;
+ try{const j=JSON.parse(await f.text());
+  if(j&&j.app==='gymscans'&&Array.isArray(j.scans)){const have=new Set(bodyList('inbody').map(x=>x.date));let n=0;for(const sc of j.scans){if(!sc||!/^\d{4}-\d{2}-\d{2}$/.test(sc.date)||have.has(sc.date))continue;const w=num(sc.weight),m=num(sc.muscle),fp=num(sc.fat);if(w==null&&m==null&&fp==null)continue;await put('body',uid(),{type:'inbody',weight:w,muscle:m,fat:fp,date:sc.date,t:Date.now()+n});have.add(sc.date);n++}fixIds();e.target.value='';render();toast(n?'Added '+n+' body scans':'No new scans: those dates are already in');return}
+  if(!j||j.app!=='gymapp'||!j.sessions||typeof j.sessions!=='object'||!j.body||typeof j.body!=='object')throw 0;
   const n=Object.values(j.sessions).filter(s=>s&&s.done).length,nb=Object.values(j.body).filter(b=>b&&b.type==='inbody').length;
   const when=/^\d{4}-\d{2}-\d{2}$/.test(j.saved||'')?fmtD(j.saved)+' '+j.saved.slice(0,4):'an unknown date';
   S.pending={data:j,info:'Backup from '+when+' with '+n+' workouts and '+nb+' body scans. What is on this phone now will be replaced.'};
