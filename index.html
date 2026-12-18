@@ -540,7 +540,7 @@ function vSettings(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 18 Dec 2026 e. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 18 Dec 2026 f. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -699,8 +699,17 @@ const LOADED=Date.now();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(Date.now()-LOADED>3600000&&!rest&&!(S.cur&&Object.values(S.cur.log||{}).flat().length)){location.reload();return}fixDates();if(S.tab!=='train')render()});
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rest&&!S.cur)location.reload()});
 
+// ---------- one-off: sets logged as "pull" before 18 Dec 19:13 were lat pulldowns ----------
+function migratePull(){
+ if(S.cfg.migPull)return;const CUT=1797617600000;let moved=0;
+ for(const s of Object.values(S.sessions)){const l=s.log&&s.log.pull;if(!l||!l.length)continue;
+  const old=l.filter(z=>!z.t||z.t<CUT);if(!old.length)continue;
+  s.log['pull:ld']=(s.log['pull:ld']||[]).concat(old);s.log.pull=l.filter(z=>z.t&&z.t>=CUT);if(!s.log.pull.length)delete s.log.pull;moved+=old.length}
+ S.cfg=Object.assign({},S.cfg,{migPull:true});cache();return moved;
+}
+
 // ---------- boot ----------
-fixIds();fixDates();render();
+fixIds();fixDates();migratePull();render();
 (async()=>{
  try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
  if(!db){render();return}
