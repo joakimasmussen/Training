@@ -170,7 +170,7 @@ const EX={
  lat:{n:'Lateral raise',s:2,lo:12,hi:15,eq:'db',ss:'superset with curls'},
  curl:{n:'Biceps curl',s:2,lo:12,hi:15,eq:'db',ss:'superset with lateral raises'},
  dl:{n:'Deadlift',s:3,lo:5,hi:8,eq:'bar',low:1,big:1},
- ohp:{n:'Overhead press',alt:{db:'Dumbbell shoulder press'},s:3,lo:6,hi:10,eq:'bar',big:1},
+ ohp:{n:'Overhead press',alt:{bb:'Barbell overhead press'},s:3,lo:6,hi:10,eq:'db',big:1},
  pull:{n:'Pull-ups',alt:{ld:'Lat pulldown'},s:3,lo:6,hi:12,eq:'body',start:6},
  bss:{n:'Bulgarian split squat',alt:{lunge:'Walking lunges'},s:2,lo:8,hi:12,eq:'db',per:'per leg',low:1},
  tri:{n:'Triceps pushdown',s:2,lo:12,hi:15,eq:'cable',ss:'superset with face pulls'},
@@ -213,7 +213,7 @@ async function drop(coll,id){
 
 // ---------- plan helpers ----------
 const exKey=b=>{const v=S.cfg.vars&&S.cfg.vars[b];return v?b+':'+v:b};
-const exName=k=>{const [b,v]=k.split(':');return v?EX[b].alt[v]:EX[b].n};
+const exName=k=>{const [b,v]=k.split(':');return v&&EX[b].alt&&EX[b].alt[v]?EX[b].alt[v]:EX[b].n};
 const doneSessions=()=>Object.values(S.sessions).filter(s=>s.done).sort((a,b)=>(a.finishedAt||0)-(b.finishedAt||0));
 function nextWorkout(){const d=doneSessions();const l=d[d.length-1];return l&&l.workout==='A'?'B':'A'}
 function firstDate(){const d=doneSessions();return d.length?d[0].date:null}
@@ -357,7 +357,7 @@ function weekStrip(){
 }
 const EQI={bar:'<path d="M2 12h20M5 7v10M8 8.5v7M16 8.5v7M19 7v10"/>',db:'<path d="M8 12h8"/><rect x="3" y="8" width="5" height="8" rx="1.5"/><rect x="16" y="8" width="5" height="8" rx="1.5"/>',cable:'<circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v10M8 19.5h8M10 17h4"/>',machine:'<path d="M5 21V3M19 21V3M5 7h14M9 13l6-3v8"/>',body:'<circle cx="12" cy="4" r="2"/><path d="M12 6v7M7 9h10M9 21l3-8 3 8"/>',warm:'<path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-8z"/>',fin:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'};
 const unitOf=x=>{const q=eqOf(x.key);return q==='db'?'kg per dumbbell (per arm)':q==='cable'?'kg per arm / side':q==='bar'?'kg total, bar included':q==='body'?'kg added on top of body weight':'kg'};
-const eqOf=k=>({'squat:hack':'machine','pull:ld':'cable','row:cs':'machine'})[k]||EX[k.split(':')[0]].eq;
+const eqOf=k=>({'squat:hack':'machine','pull:ld':'cable','row:cs':'machine','ohp:bb':'bar','bench:db':'db'})[k]||EX[k.split(':')[0]].eq;
 const icon=(k,cls)=>`<span class="ic ${cls||''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EQI[k]||EQI.bar}</svg></span>`;
 function nextDay(){const t=pd(today());const doneToday=doneSessions().some(s=>s.date===today());for(let k=doneToday?1:0;k<8;k++){const x=new Date(t.getFullYear(),t.getMonth(),t.getDate()+k);if([3,5,0].includes(x.getDay()))return {k,x}}return {k:0,x:t}}
 const delta=s=>s.last?Math.max(...s.last.sets.map(z=>z.w||0)):0;
@@ -442,8 +442,8 @@ function plates(total){let side=(total-20)/2;if(side<=0)return 'Empty bar';const
 function rampSets(x,W,first){
  if(!W||W<=0)return [];const r25=v=>Math.round(v/2.5)*2.5;const bar=EX[x.b].eq==='bar'&&!x.key.includes(':');
  const plan=first?(x.b==='dl'?[[.4,5],[.6,3],[.8,1]]:[[0,10],[.4,5],[.6,3],[.8,1]]):[[.5,5],[.75,2]];
- const out=[];for(const [f,r] of plan){let v=f===0?(bar?20:0):r25(W*f);if(bar)v=Math.max(20,v);if(v<=0||v>=W||out.some(o=>o.w===v))continue;
-  out.push({w:v,r,rest:f>=.6?'60 s':'30 s',pct:f===0?'':Math.round(f*100)+' %',plates:bar?plates(v):(x.key.includes(':')?'machine / dumbbells':'')})}
+ const out=[];for(const [f,r] of plan){let v=f===0?(bar?20:0):r25(W*f);if(bar)v=Math.max(20,v);if(f>0&&onRack(x.key)){const t=W*f;v=RACK.filter(z=>z<=t+1e-9).pop()||RACK[0]}if(v<=0||v>=W||out.some(o=>o.w===v))continue;
+  out.push({w:v,r,rest:f>=.6?'60 s':'30 s',pct:f===0?'':Math.round(f*100)+' %',plates:bar?plates(v):(onRack(x.key)?'per dumbbell':(x.key.includes(':')?'machine':''))})}
  return out}
 function exList(p,i){
  const c=S.cur;const st=steps(p);
@@ -540,7 +540,7 @@ function vSettings(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 18 Dec 2026 f. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 18 Dec 2026 g. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -707,9 +707,15 @@ function migratePull(){
   s.log['pull:ld']=(s.log['pull:ld']||[]).concat(old);s.log.pull=l.filter(z=>z.t&&z.t>=CUT);if(!s.log.pull.length)delete s.log.pull;moved+=old.length}
  S.cfg=Object.assign({},S.cfg,{migPull:true});cache();return moved;
 }
+// overhead press is now dumbbells by default: the old dumbbell swap becomes the main exercise
+function migrateOhp(){
+ if(S.cfg.migOhp)return;const vars=Object.assign({},S.cfg.vars||{});if(vars.ohp==='db')delete vars.ohp;
+ for(const s of Object.values(S.sessions)){const l=s.log&&s.log['ohp:db'];if(l){s.log.ohp=(s.log.ohp||[]).concat(l);delete s.log['ohp:db']}}
+ S.cfg=Object.assign({},S.cfg,{vars,migOhp:true});cache();
+}
 
 // ---------- boot ----------
-fixIds();fixDates();migratePull();render();
+fixIds();fixDates();migratePull();migrateOhp();render();
 (async()=>{
  try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
  if(!db){render();return}
