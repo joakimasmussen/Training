@@ -379,7 +379,7 @@ function vToday(){
   const wt=s.b?(sg.every(z=>z.w==null)?'set weight':sg.map(z=>z.w==null?'–':kg(z.w)).join(' / ')+' kg'):(sg[0].w==null?'set weight':kg(sg[0].w)+' kg');
   return `<div class="li">${icon(eqOf(s.a.key))}<div><b>${esc(s.b?shortName(s.a.name)+' + '+shortName(s.b.name).toLowerCase():s.a.name)}</b><span class="sub">${s.b?'superset':s.a.sets+' × '+s.a.lo+'–'+s.a.hi} · <span class="${tag}" style="${tag?'':'color:var(--ink)'};font-weight:600">${wt}</span></span></div></div>`}).join('');
  if(p.fin)h+=`<div class="li">${icon('fin')}<div><b>Finisher</b><span class="sub">${esc(p.fin)}</span></div></div>`;
- h+=`</div>`;
+ h+=`</div><button class="ghost" data-tab="program" style="align-self:center">See the full program</button>`;
  h+=`<div class="card"><div class="row"><div class="col"><span class="big" style="font-size:26px;font-weight:700">${last28}<span class="mute" style="font-size:16px"> / 12</span></span><span class="sm mute">sessions in the last 4 weeks</span></div><div class="col" style="text-align:right"><span class="big" style="font-size:26px;font-weight:700">${d.length}</span><span class="sm mute">total</span></div></div>${mins.length?`<div class="row" style="border-top:1px solid var(--line);padding-top:10px"><span class="sm mute">Average workout, last 4 weeks</span><b>${fmtMin(Math.round(avg(mins)))}</b></div>`:''}</div>`;
  return h;
 }
@@ -493,9 +493,43 @@ function vProgress(){
  h+=calHTML();
  return h+vHist();
 }
+function deloadInfo(){
+ const f=firstDate();if(!f)return 'Easier weeks start counting from your first workout: every 7th week has half the sets.';
+ if(isDeload())return 'This is an easier week: half the sets, same weights.';
+ const w=Math.floor(daysBetween(f,today())/7);let n=w+1;while(n%7!==6)n++;const d=pd(f);const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+n*7);
+ return 'Next easier week starts around '+x.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' (every 7th week, half the sets).';
+}
+function stepsText(x){const q=eqOf(x.key);
+ if(q==='bar')return 'Barbell: +'+kg(inc(x.b,0,x.key))+' kg when you hit the top of the range; plates per side shown';
+ if(q==='db')return 'Dumbbell rack: 2 kg steps up to 20 kg, then 2,5 kg';
+ if(q==='body')return 'Added weight from the dumbbell rack: 2 kg steps up to 20 kg';
+ if(q==='cable')return 'Cable stack: buttons move 1,5 kg; +'+kg(inc(x.b,0,x.key))+' kg when you hit the top';
+ return 'Machine: 2,5 kg steps';
+}
+function progEx(x,first,inSS){
+ const s=suggest(x);const alts=x.alt?Object.values(x.alt):[];const cur=x.key.includes(':');
+ const swap=alts.length||cur?'Swap: '+[EX[x.b].n].concat(alts).filter(n=>n!==x.name).join(', '):'';
+ let h=`<div class="col" style="gap:4px"><div class="row" style="justify-content:flex-start;gap:12px">${icon(eqOf(x.key))}<div class="col" style="flex:1"><b style="font-size:17px">${esc(x.name)}</b><span class="sm mute">${x.sets} × ${x.lo}–${x.hi}${x.per?' '+x.per:''}${inSS?'':' · rest '+Math.floor(x.rest/60)+':'+pad(x.rest%60)}</span></div><div class="col" style="text-align:right"><b class="${s.up?'acc':s.down?'warn':''}">${s.w==null?'set weight':kg(s.w)+' kg'}</b><span class="sm mute">${esc(unitOf(x).replace('kg ',''))}</span></div></div>`;
+ h+=`<span class="sm ${s.up?'acc':s.down?'warn':'mute'}">${s.last?'Last time '+kg(Math.max(...s.last.sets.map(z=>z.w||0)))+' kg × '+esc(s.last.sets.map(z=>z.r).join(', '))+' · ':''}${esc(s.note)}</span>`;
+ h+=`<span class="sm mute">${esc(stepsText(x))}${swap?' · '+esc(swap):''}</span>`;
+ if(EX[x.b].big&&s.w){const rs=rampSets(x,s.w,first);if(rs.length)h+=`<span class="sm mute">Ramp-up: ${rs.map(z=>kg(z.w)+'×'+z.r).join(', ')}${eqOf(x.key)==='bar'?' · working sets: '+esc(plates(s.w)):''}</span>`}
+ return h+`</div>`;
+}
+function vProgram(){
+ const g=S.cfg.goal||'muscle';const nw=S.cur?S.cur.workout:nextWorkout();const W=S.progW||nw;const p=plan(W,g,isDeload());const st=steps(p);const nd=nextDay();
+ let h=`<div class="row"><button class="tog" data-tab="settings">‹ Settings</button></div><div class="col"><h1>Program</h1><span class="sm mute">Wed · Fri · Sun · next up: Workout ${nw}, ${nd.k===0?'today':nd.x.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})} · goal: ${esc(GOALS[g].n)}</span></div>`;
+ h+=`<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))">${['A','B'].map(k=>`<button class="${W===k?'on':''}" data-progw="${k}">Workout ${k}${k===nw?' · next':''}</button>`).join('')}</div>`;
+ h+=`<div class="card"><div class="row" style="justify-content:flex-start;gap:12px">${icon('warm')}<div class="col"><b style="font-size:17px">Warm-up</b><span class="sm mute">5–7 min rower, ski erg, bike or treadmill, then ramp-up sets on the big lifts${p.pre?'. Then: '+esc(p.pre):''}</span></div></div></div>`;
+ const firstBig=p.list.find(q=>EX[q.b].big);
+ h+=st.map((s,i)=>`<div class="card"><span class="lbl">${i+1}. ${s.b?'Superset · one of each, then rest 1:00 · '+s.a.sets+' rounds':'Exercise'}</span>${progEx(s.a,firstBig&&firstBig.key===s.a.key,!!s.b)}${s.b?'<div style="height:1px;background:var(--line)"></div>'+progEx(s.b,false,true):''}</div>`).join('');
+ if(p.fin)h+=`<div class="card"><div class="row" style="justify-content:flex-start;gap:12px">${icon('fin')}<div class="col"><b style="font-size:17px">Finisher</b><span class="sm mute">${esc(p.fin)}</span></div></div></div>`;
+ h+=`<div class="card"><span class="lbl">Rules the app follows</span><span class="sm">Rest 2:30 after the last set of an exercise before the next one. Weight goes up when every set hits the top of the range, unless a set went to failure. Weight goes down about 10 % when set 1 falls below the range. ${esc(deloadInfo())}</span></div>`;
+ return h;
+}
 function vSettings(){
  const so=sound();
  return `<div class="row"><button class="tog" data-tab="today">‹ Back</button></div><h1>Settings</h1>
+ <button class="list" data-tab="program" style="text-align:left"><span class="li">${icon('bar')}<span class="col"><b>Program</b><span class="sub">See Workout A and B, weights, rests and rules</span></span><span class="cnt">›</span></span></button>
  <div class="card"><h2>Rest timer sound</h2>
  <label class="row" for="sOn" style="min-height:44px"><span>Sound when rest is over</span><input type="checkbox" id="sOn" class="sw" ${so.on?'checked':''}></label>
  <div class="col" style="gap:6px"><span class="lbl">Volume</span><div class="row"><input type="range" id="sVol" min="0" max="100" step="5" value="${Math.round(so.vol*100)}" aria-label="Volume" style="flex:1;accent-color:var(--acc);height:44px"><b id="sVolT" style="min-width:48px;text-align:right">${Math.round(so.vol*100)} %</b></div></div>
@@ -506,7 +540,7 @@ function vSettings(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 18 Dec 2026 d. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 18 Dec 2026 e. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -531,7 +565,7 @@ function vBody(){
 
 function render(){
  nav();
- const v={today:vToday,train:vTrain,progress:vProgress,body:vBody,settings:vSettings}[S.tab]||vToday;
+ const v={today:vToday,train:vTrain,progress:vProgress,body:vBody,settings:vSettings,program:vProgram}[S.tab]||vToday;
  $('#app').innerHTML=v();
  if(S.mode==='local')$('#app').insertAdjacentHTML('beforeend','<p class="sm mute" style="text-align:center">Saved on this phone. Use it from the home-screen icon so your history stays in one place.</p>');
  drawCharts();
@@ -565,7 +599,7 @@ document.addEventListener('change',async e=>{if(e.target.id==='sVol'){await put(
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  unlockAudio();
- if(b.dataset.tab){S.edit=null;S.histOpen=null;S.tab=b.dataset.tab;S.sure=null;S.goalOpen=false;render();scrollTo(0,0);return}
+ if(b.dataset.tab){S.edit=null;S.histOpen=null;if(b.dataset.tab==='program')S.progW=null;S.tab=b.dataset.tab;S.sure=null;S.goalOpen=false;render();scrollTo(0,0);return}
  if(b.dataset.goal){await put('config','main',Object.assign({},S.cfg,{goal:b.dataset.goal}));S.goalOpen=false;render();return}
  if(b.dataset.eff){S.effort=b.dataset.eff;readDraft();render();return}
  if(b.dataset.lift){S.lift=b.dataset.lift;render();return}
@@ -573,6 +607,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.eset){const [k,i]=b.dataset.eset.split('|');const L=(S.cur&&S.cur.log[k]||[])[+i];S.edit=L?{key:k,i:+i,w:L.w,r:L.r}:null;render();return}
  if(b.dataset.hopen){S.histOpen=S.histOpen===b.dataset.hopen?null:b.dataset.hopen;render();return}
  if(b.dataset.sound){await put('config','main',Object.assign({},S.cfg,{sound:Object.assign(sound(),{type:b.dataset.sound})}));playSound(sound());render();return}
+ if(b.dataset.progw){S.progW=b.dataset.progw;render();return}
  if(b.dataset.metric){S.metric=b.dataset.metric;render();return}
  if(b.dataset.dels){const id=b.dataset.dels;if(S.sure==='s'+id){await drop('sessions',id);S.sure=null}else S.sure='s'+id;render();return}
  if(b.dataset.delb){const id=b.dataset.delb;if(S.sure==='b'+id){await drop('body',id);S.sure=null}else S.sure='b'+id;render();return}
