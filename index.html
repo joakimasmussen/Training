@@ -224,7 +224,11 @@ function plan(w,goal,deload){
   return {b,key:exKey(b),name:exName(exKey(b)),sets:deload?Math.max(1,Math.ceil(e.s/2)):e.s,lo,hi,rest,ss:e.ss,per:e.per,alt:e.alt}});
  const x=EXTRA[goal]||{};return {list,pre:x.pre,fin:x.fin};
 }
-function inc(b,w,k){const e=EX[b];const q=k?eqOf(k):e.eq;if(q==='db'||q==='body')return 2;if(q==='machine')return 2.5;if(q==='bar')return e.low?5:2.5;if(q==='cable')return b==='tri'||b==='face'?1.5:3;return 2.5}
+const RACK=[2,4,6,8,10,12,14,16,18,20,22.5,25,27.5,30,32.5,35];
+const rackStep=(w,dir)=>{if(dir>0){const n=RACK.find(v=>v>w+1e-9);return n!=null?n:Math.round((w+2.5)*100)/100}const l=RACK.slice().reverse().find(v=>v<w-1e-9);return l!=null?l:0};
+const onRack=k=>{const q=eqOf(k);return q==='db'||q==='body'};
+function stepW(k,b,w,dir){if(onRack(k))return rackStep(w,dir);const st=eqOf(k)==='cable'?1.5:inc(b,w,k);return Math.max(0,Math.round((w+dir*st)*100)/100)}
+function inc(b,w,k){const e=EX[b];const q=k?eqOf(k):e.eq;if(q==='db'||q==='body')return w<20?2:2.5;if(q==='machine')return 2.5;if(q==='bar')return e.low?5:2.5;if(q==='cable')return b==='tri'||b==='face'?1.5:3;return 2.5}
 function lastLog(key,beforeId){
  const d=doneSessions().filter(s=>s.id!==beforeId&&s.log&&s.log[key]&&s.log[key].length);
  const s=d[d.length-1];return s?{date:s.date,sets:s.log[key]}:null;
@@ -234,13 +238,13 @@ function suggest(p){
  if(!L){const st=EX[p.b].start;if(st!=null&&!p.key.includes(':'))return {w:st,r:p.lo,note:'Starting from your usual '+kg(st)+' kg added',up:false};return {w:null,r:p.lo,note:'First time: pick a weight you could lift about '+(p.hi-2)+' times',up:false}}
  const top=Math.max(...L.sets.map(s=>s.w||0));
  const hit=L.sets.length>=p.sets&&L.sets.every(s=>s.r>=p.hi);
- const ib=inc(p.b,top,p.key);
+ const ib=onRack(p.key)?rackStep(top,1)-top:inc(p.b,top,p.key);
  const easy=S.cur?S.cur.deload:isDeload();
  if(hit&&top>0&&easy)return {w:top,r:p.lo,up:false,note:'Easier week: same weight, fewer sets',last:L};
  if(hit&&top>0&&L.sets.some(z=>z.rir==='0'))return {w:top,r:p.lo,up:false,note:'Top of range, but you went to failure: same weight once more',last:L};
  if(hit&&top>0)return {w:top+ib,r:p.lo,up:true,note:'Top of range last time: +'+kg(ib)+' kg',last:L};
  const f1=L.sets[0];
- if(f1&&f1.r<p.lo&&top>0){const sd=eqOf(p.key)==='bar'?2.5:inc(p.b,top,p.key);let nw=top-Math.max(1,Math.round(top*.1/sd))*sd;nw=Math.max(0,nw);return {w:nw,r:p.lo,up:false,down:true,note:'Only '+f1.r+' reps on set 1 last time (aim '+p.lo+'–'+p.hi+'): −'+kg(Math.round((top-nw)*100)/100)+' kg',last:L}}
+ if(f1&&f1.r<p.lo&&top>0){const sd=eqOf(p.key)==='bar'?2.5:inc(p.b,top,p.key);let nw=top-Math.max(1,Math.round(top*.1/sd))*sd;if(onRack(p.key)){nw=top;for(let k=Math.max(1,Math.round(top*.1/sd));k>0;k--)nw=rackStep(nw,-1)}nw=Math.max(0,nw);return {w:nw,r:p.lo,up:false,down:true,note:'Only '+f1.r+' reps on set 1 last time (aim '+p.lo+'–'+p.hi+'): −'+kg(Math.round((top-nw)*100)/100)+' kg',last:L}}
  return {w:top,r:Math.min(p.hi,Math.max(p.lo,(L.sets[0]&&L.sets[0].r)||p.lo)),up:false,note:'Same weight, aim for more reps',last:L};
 }
 function best(key){let b=0;for(const s of doneSessions()){const l=s.log&&s.log[key];if(l)for(const x of l)b=Math.max(b,x.w||0)}return b}
@@ -502,7 +506,7 @@ function vSettings(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 18 Dec 2026 c. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 18 Dec 2026 d. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -597,7 +601,7 @@ document.addEventListener('click',async e=>{
  case 'histClose':S.histOpen=null;render();break;
  case 'histSave':{const s=S.sessions[b.dataset.id];if(!s)break;let bad=false;document.querySelectorAll('.hin').forEach(inp=>{const L=(s.log[inp.dataset.hk]||[])[+inp.dataset.hi];const v=num(inp.value);if(!L)return;if(v==null||v<0||(inp.dataset.hf==='r'&&v<1)){bad=true;return}L[inp.dataset.hf]=v});if(bad){toast('Check the numbers: one is empty or not valid');break}await put('sessions',s.id,s);S.histOpen=null;render();toast('Workout updated');break}
  case 'editCancel':S.edit=null;render();break;
- case 'w-':case 'w+':{if(S.edit){readDraft();const eb=S.edit.key.split(':')[0];const st=eqOf(S.edit.key)==='cable'?1.5:inc(eb,S.edit.w||0,S.edit.key);S.edit.w=Math.max(0,Math.round(((S.edit.w||0)+(a==='w+'?st:-st))*100)/100);render();break}readDraft();const d=S.draft[x.key]||{};let w=d.w;const s=suggest(x);if(w==null)w=s.w!=null?s.w:0;const st=eqOf(x.key)==='cable'?1.5:inc(x.b,w,x.key);w=Math.max(0,Math.round((a==='w+'?w+st:w-st)*100)/100);S.draft[x.key]=Object.assign(d,{w});render();break}
+ case 'w-':case 'w+':{if(S.edit){readDraft();const eb=S.edit.key.split(':')[0];S.edit.w=stepW(S.edit.key,eb,S.edit.w||0,a==='w+'?1:-1);render();break}readDraft();const d=S.draft[x.key]||{};let w=d.w;const s=suggest(x);if(w==null)w=s.w!=null?s.w:0;w=stepW(x.key,x.b,w,a==='w+'?1:-1);S.draft[x.key]=Object.assign(d,{w});render();break}
  case 'r-':case 'r+':{if(S.edit){readDraft();S.edit.r=Math.max(0,(S.edit.r||0)+(a==='r+'?1:-1));render();break}readDraft();const d=S.draft[x.key]||{};let r=d.r!=null?d.r:x.lo;r=Math.max(0,r+(a==='r+'?1:-1));S.draft[x.key]=Object.assign(d,{r});render();break}
  case 'tick':{
   if(Date.now()-(S.lastTick||0)<1200)break;S.lastTick=Date.now();
