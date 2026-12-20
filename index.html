@@ -235,6 +235,9 @@ function lastLog(key,beforeId){
 }
 function suggest(p){
  const L=lastLog(p.key,S.cur&&S.cur.id);
+ // weights Joakim told us directly win over older logs until he logs that exercise again
+ const OV={rdl:{w:120,t:1797780074465},squat:{w:110,t:1797780074465}}[p.key];
+ if(OV&&(!L||!L.sets.some(z=>z.t&&z.t>=OV.t)))return {w:OV.w,r:p.lo,note:'Your current working weight: '+kg(OV.w)+' kg',up:false,last:L||undefined};
  if(!L){const st=EX[p.b].start;if(st!=null&&!p.key.includes(':'))return {w:st,r:p.lo,note:'Starting from your usual '+kg(st)+' kg'+(EX[p.b].eq==='body'?' added':''),up:false};return {w:null,r:p.lo,note:'First time: pick a weight you could lift about '+(p.hi-2)+' times',up:false}}
  const top=Math.max(...L.sets.map(s=>s.w||0));
  const hit=L.sets.length>=p.sets&&L.sets.every(s=>s.r>=p.hi);
@@ -544,7 +547,7 @@ function vSettings(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 20 Dec 2026 c. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 20 Dec 2026 d. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
