@@ -18,6 +18,7 @@
 :root{color-scheme:dark;--bg:#0E0F11;--card:#1A1C20;--card2:#26292F;--line:#2A2D33;--ink:#F2F3F5;--mute:#A3A8B0;--acc:#C6F432;--accink:#0E0F11;--warn:#FFB547;--bad:#FF7A6B}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+.sndfix{display:block;width:calc(100% - 32px);margin:10px 16px 0;padding:10px 12px;border-radius:12px;background:#3a2a10;color:#FFD27A;font-size:14px;font-weight:600;text-align:center}
 html,body{background:var(--bg);color:var(--ink);touch-action:manipulation}
 button,input,a{touch-action:manipulation}
 body{font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
@@ -294,12 +295,18 @@ function reminders(){
 
 // ---------- audio ----------
 let ac=null;
-function unlockAudio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+// iOS: 'ambient' respects the silent switch and plays alongside music instead of stopping it
+try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
+// called on every tap: (re)creates or wakes the audio engine, which iOS may suspend after a call, a notification, music or the screen locking
+function unlockAudio(){try{if(ac&&ac.state==='closed')ac=null;if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running'){const p=ac.resume();if(p&&p.then)p.then(()=>{if(rest)drawTimer()}).catch(()=>{})}
+ const g=ac.createGain(),o=ac.createOscillator();g.gain.value=0;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.05)}catch(e){}}
+const audioOk=()=>!!ac&&ac.state==='running';
+window.gymAudio=()=>ac;
 const sound=()=>Object.assign({on:true,vol:.7,type:'beeps'},S.cfg.sound||{});
 const PATS={beeps:[[0,.3,880],[.45,.3,880],[.9,.3,880],[1.35,.8,1175]],bell:[[0,1.3,660],[.65,1.6,990]],short:[[0,.3,1175]]};
 function playSound(so){try{if(!ac)return;const t=ac.currentTime;const gv=Math.max(0,Math.min(1,so.vol))*.9;if(gv<.005)return;const bell=so.type==='bell';
  (PATS[so.type]||PATS.beeps).forEach(([o,d,f])=>{const g=ac.createGain(),os=ac.createOscillator();os.type=bell?'sine':'square';os.frequency.value=f;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(gv,t+o+.02);if(!bell)g.gain.setValueAtTime(gv,t+o+d-.05);g.gain.exponentialRampToValueAtTime(.0001,t+o+d);os.connect(g);g.connect(ac.destination);os.start(t+o);os.stop(t+o+d+.02)})}catch(e){}}
-function beep(){const so=sound();if(so.on)playSound(so)}
+function beep(){const so=sound();if(!so.on)return;if(ac&&ac.state!=='running'){try{ac.resume().then(()=>playSound(so)).catch(()=>{})}catch(e){}}else playSound(so)}
 
 // ---------- rest timer ----------
 let rest=null,tick=null;
@@ -316,7 +323,8 @@ function drawTimer(rebuild){
  const left=Math.max(0,Math.ceil((rest.end-Date.now())/1000));
  if(left===0&&!rest.beeped){rest.beeped=true;beep()}
  if(left===0&&Date.now()-rest.end>20000){rest=null;el.hidden=true;el.dataset.mode='';el.innerHTML='';return}
- const mode=(rest.min?'bar':'ring')+(left===0?'0':'');
+ const muted=sound().on&&!audioOk();
+ const mode=(rest.min?'bar':'ring')+(left===0?'0':'')+(muted?'m':'');
  el.hidden=false;
  if(rebuild===true||el.dataset.mode!==mode){
   el.dataset.mode=mode;
@@ -327,6 +335,7 @@ function drawTimer(rebuild){
    el.className='timer'+(left===0?' go':'');
    el.innerHTML=`<div><button data-a="restmax" style="flex:1;text-align:left"><div class="row"><span class="big" id="rt"></span><span class="sm">${left===0?'Rested. Next set.':'Rest · tap to enlarge'}</span></div><div class="bar"><i id="rbar"></i></div></button><button class="btn2" data-a="plus30" style="${left===0?'background:#0E0F11;color:#C6F432':''}">+30 s</button><button class="btn2" data-a="skip" style="${left===0?'background:#0E0F11;color:#C6F432':''}">${left===0?'Close':'Skip'}</button></div>`;
   }
+  if(muted)(el.querySelector('#restov .top')||el.lastElementChild||el).insertAdjacentHTML(el.querySelector('#restov .top')?'afterend':'beforeend',`<button class="sndfix" data-a="sndfix">Sound is paused by the phone. Tap here to turn it back on</button>`);
  }
  const txt=left===0?'Go':Math.floor(left/60)+':'+pad(left%60);const t=$('#rt');if(t)t.textContent=txt;
  const a=$('#rarc');if(a)a.setAttribute('stroke-dashoffset',left===0?0:(804.2*(1-left/rest.total)).toFixed(1));
@@ -547,7 +556,7 @@ function vSettings(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 20 Dec 2026 d. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 20 Dec 2026 e. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -603,9 +612,11 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='w'||e.target.id==='r')readDraft();if(e.target.id==='sVol'){S.cfg.sound=Object.assign(sound(),{vol:+e.target.value/100});const t=$('#sVolT');if(t)t.textContent=e.target.value+' %'}});
 document.addEventListener('change',async e=>{if(e.target.id==='sVol'){await put('config','main',Object.assign({},S.cfg,{sound:Object.assign(sound(),{vol:+e.target.value/100})}));unlockAudio();playSound(Object.assign(sound(),{on:true}))}if(e.target.id==='sOn'){await put('config','main',Object.assign({},S.cfg,{sound:Object.assign(sound(),{on:e.target.checked})}))}});
+document.addEventListener('touchend',()=>{if(!audioOk())unlockAudio()},{passive:true});
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  unlockAudio();
+ if(b.dataset.a==='sndfix'){setTimeout(()=>{drawTimer(true);toast(audioOk()?'Sound is back on':'Still blocked: check the silent switch and volume')},150);return}
  if(b.dataset.tab){S.edit=null;S.histOpen=null;if(b.dataset.tab==='program')S.progW=null;S.tab=b.dataset.tab;S.sure=null;S.goalOpen=false;render();scrollTo(0,0);return}
  if(b.dataset.goal){await put('config','main',Object.assign({},S.cfg,{goal:b.dataset.goal}));S.goalOpen=false;render();return}
  if(b.dataset.eff){S.effort=b.dataset.eff;readDraft();render();return}
