@@ -166,7 +166,7 @@ const EX={
  squat:{n:'Squat',alt:{hack:'Hack squat'},s:3,lo:6,hi:10,eq:'bar',low:1,big:1},
  bench:{n:'Bench press',alt:{db:'Dumbbell press'},s:3,lo:6,hi:10,eq:'bar',big:1},
  row:{n:'Cable row',alt:{cs:'Chest-supported row'},s:3,lo:8,hi:12,eq:'cable',start:19.5},
- rdl:{n:'Romanian deadlift',s:2,lo:8,hi:10,eq:'bar',low:1},
+ rdl:{n:'Romanian deadlift',s:2,lo:8,hi:10,eq:'bar',low:1,start:120},
  lat:{n:'Lateral raise',s:2,lo:12,hi:15,eq:'db',ss:'superset with curls'},
  curl:{n:'Biceps curl',s:2,lo:12,hi:15,eq:'db',ss:'superset with lateral raises'},
  dl:{n:'Deadlift',s:3,lo:5,hi:8,eq:'bar',low:1,big:1},
@@ -544,7 +544,7 @@ function vSettings(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 20 Dec 2026 b. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive now and then. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 20 Dec 2026 c. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
