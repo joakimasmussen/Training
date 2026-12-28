@@ -332,7 +332,7 @@ function beep(){const so=sound();if(!so.on)return;if(ac&&ac.state!=='running'){t
 
 // ---------- rest timer ----------
 let rest=null,tick=null;
-function startRest(sec){rest={end:Date.now()+sec*1000,total:sec,beeped:false,min:false};if(!tick)tick=setInterval(drawTimer,250);drawTimer(true)}
+function startRest(sec){rest={start:Date.now(),end:Date.now()+sec*1000,total:sec,beeped:false,min:false};if(!tick)tick=setInterval(drawTimer,250);drawTimer(true)}
 function nextInfo(){
  const c=S.cur;if(!c)return null;const p=plan(c.workout,c.goal,c.deload);const st=steps(p);const i=c.idx||0;
  if(i>=st.length)return {t:p.fin?'Finisher':'Finish and save',w:'',d:p.fin||'All lifts done'};
@@ -639,7 +639,7 @@ function vSettings(){
 }
 function dataCard(){
  let lb=null;try{lb=localStorage.getItem('gymapp.lastBackup')}catch(e){}
- return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive about once a week; the app reminds you. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 26 Dec 2026 a. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
+ return `<div class="card"><h2>Your data</h2><span class="sm mute">Everything is stored only on this phone. Save a backup to Files or iCloud Drive about once a week; the app reminds you. "Restore or import" also takes a body-scan file, which adds scans without touching your workouts. App version: 28 Dec 2026 a. ${lb?'Last backup: '+esc(fmtD(lb))+'.':'No backup yet.'}</span><div class="row"><button class="btn2" data-a="backup" style="flex:1">Save backup</button><label class="ghost" for="restoreFile" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Restore or import</label><input type="file" id="restoreFile" accept=".json,application/json" hidden></div>${S.pending?`<div class="banner"><div><b>Replace all data on this phone?</b><span class="mute">${esc(S.pending.info)}</span><div class="row" style="margin-top:10px;justify-content:flex-start"><button class="btn2" data-a="restoreYes">Replace</button><button class="ghost" data-a="restoreNo">Cancel</button></div></div></div>`:''}</div>`;
 }
 function vHist(){
  const d=doneSessions().slice().reverse().slice(0,20);
@@ -790,7 +790,7 @@ document.addEventListener('click',async e=>{
  case 'wu':readDraft();cur.wu=true;S.open='none';await saveCur();render();break;
  case 'finish':cur.done=true;cur.finishedAt=Date.now();{const ts=Object.values(cur.log||{}).flat().map(z=>z.t||0).filter(Boolean);if(ts.length){const f=Math.min(...ts);cur.date=ld(new Date(f));if(f-cur.startedAt>4*3600000)cur.startedAt=f-10*60000}}await put('sessions',cur.id,cur);await put('config','main',Object.assign({},S.cfg,{sumId:cur.id}));const mins=durMin(cur);S.cur=null;S.draft={};rest=null;drawTimer();S.tab='today';render();scrollTo(0,0);toast('Workout saved · '+fmtMin(mins||0));break;
  case 'abandon':if(S.sure==='abandon'){await drop('sessions',cur.id);S.cur=null;S.sure=null;rest=null;drawTimer();S.tab='today';render()}else{S.sure='abandon';render()}break;
- case 'plus30':if(rest){rest.end=Math.max(rest.end,Date.now())+30000;rest.total+=30;rest.beeped=false;drawTimer()}break;
+ case 'plus30':if(rest){rest.end=Math.max(rest.end,Date.now())+30000;rest.total=Math.round((rest.end-(rest.start||rest.end-rest.total*1000-30000))/1000);rest.beeped=false;drawTimer(true)}break;
  case 'skip':rest=null;drawTimer();break;
  case 'addw':{const v=num($('#bw').value),d=$('#bwd').value||today();if(!v||v<30||v>250){toast('Enter your weight in kg');break}await put('body',uid(),{id:null,type:'weight',weight:v,date:d,t:Date.now()});fixIds();render();toast('Weigh-in saved');break}
  case 'addwa':{const v=num($('#bwa').value);if(!v||v<40||v>200){toast('Enter waist in cm');break}await put('body',uid(),{type:'waist',waist:v,date:today(),t:Date.now()});fixIds();render();toast('Waist saved');break}
@@ -847,6 +847,7 @@ function migrateOhp(){
 // squat sets logged before 20 Dec were entered as plates only (bar not counted): add the 20 kg bar
 function migrateOv(){if(S.cfg.migOv)return;const ov=Object.assign({rdl:{w:120,t:1797780074465},squat:{w:110,t:1797780074465}},S.cfg.ov||{});S.cfg=Object.assign({},S.cfg,{ov,migOv:true});cache()}
 function migrateFace(){if(S.cfg.migFace)return;const ov=Object.assign({},S.cfg.ov||{},{face:{w:18,t:1797945400179}});S.cfg=Object.assign({},S.cfg,{ov,migFace:true});cache()}
+function migrateDl(){if(S.cfg.migDl)return;const ov=Object.assign({},S.cfg.ov||{},{dl:{w:120,t:1798488176938}});S.cfg=Object.assign({},S.cfg,{ov,migDl:true});cache()}
 function migrateSquatBar(){
  if(S.cfg.migSqBar)return;const CUT=1797767995816;
  for(const s of Object.values(S.sessions)){const l=s.log&&s.log.squat;if(!l)continue;
@@ -854,7 +855,7 @@ function migrateSquatBar(){
  S.cfg=Object.assign({},S.cfg,{migSqBar:true});cache();
 }
 // ---------- boot ----------
-fixIds();fixDates();migratePull();migrateOhp();migrateSquatBar();migrateOv();migrateFace();render();
+fixIds();fixDates();migratePull();migrateOhp();migrateSquatBar();migrateOv();migrateFace();migrateDl();render();
 (async()=>{
  try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
  if(!db){render();return}
